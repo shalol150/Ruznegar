@@ -1,8 +1,24 @@
-# Ruznegar · روزنگار
+<p align="center">
+  <a href="https://ruznegar.vercel.app/"><img src="https://raw.githubusercontent.com/shalol150/Ruznegar/main/Ruznegar/Assets/Ruznegar.png" width="108" height="108" alt="Ruznegar website"></a>
+</p>
+<h1 align="center"><a href="https://ruznegar.vercel.app/">Ruznegar · روزنگار</a></h1>
+
+## About
 
 A Persian and Gregorian planner for Windows and Android. Start with a local calendar, or connect Google Drive to sync a separate calendar across your devices.
 
-[Website](https://ruznegar.vercel.app/) · [فارسی](https://ruznegar.vercel.app/fa/) · [Windows download and scan report](https://ruznegar.vercel.app/#download) · [Privacy](https://ruznegar.vercel.app/privacy/)
+[Website](https://ruznegar.vercel.app/) · [فارسی](https://ruznegar.vercel.app/fa/) · [GitHub Release](https://github.com/shalol150/Ruznegar/releases/tag/v1.5.0) · [Privacy](https://ruznegar.vercel.app/privacy/)
+
+## Downloads
+
+| Platform | Version | Download |
+| --- | --- | --- |
+| Windows 10 (2004+) and 11, x64 | 1.5.0 | [Windows installer · EXE](https://github.com/shalol150/Ruznegar/releases/download/v1.5.0/Ruznegar-Google-Setup-1.5.0-x64.exe) |
+| Android 8.0 and later | 1.0.1 | [Android app · APK](https://github.com/shalol150/Ruznegar/releases/download/v1.5.0/Ruznegar-1.0.1.apk) |
+
+[SHA-256 checksums for both downloads](https://github.com/shalol150/Ruznegar/releases/download/v1.5.0/SHA256SUMS.txt) · [Windows VirusTotal report](https://www.virustotal.com/gui/file/246683e63c4aab12584998cc1d032ed294768df5df65708496c7e5ad156a0e46/detection)
+
+The Android APK is signed. The Windows installer is unsigned, so SmartScreen may show an unknown publisher warning. The scan covers only the Windows file at the time of analysis.
 
 ![Ruznegar planner](docs/feature.jpg)
 
@@ -21,10 +37,6 @@ A Persian and Gregorian planner for Windows and Android. Start with a local cale
 Open [Android](Android/) in Android Studio with SDK 36 and JDK 17. From that folder run `.\gradlew.bat testDebugUnitTest assembleDebug`. English is the default. Choose **Settings → Language → فارسی** to use the Persian interface.
 
 <p><img src="docs/tasks.png" width="235" alt="Daily tasks in English"> <img src="docs/report.png" width="235" alt="Monthly report in Persian"> <img src="docs/settings.png" width="235" alt="Language and calendar settings"></p>
-
-## Download and verification
-
-The [Windows 1.5.0 x64 installer](https://ruznegar.vercel.app/downloads/Ruznegar-Google-Setup-1.5.0-x64.exe) is unsigned. Compare its [SHA-256 digest](https://ruznegar.vercel.app/downloads/SHA256.txt) and inspect the [VirusTotal report](https://www.virustotal.com/gui/file/246683e63c4aab12584998cc1d032ed294768df5df65708496c7e5ad156a0e46/detection) before running it. The scan only describes the specific file at the time of analysis.
 
 ## Local development and sync
 

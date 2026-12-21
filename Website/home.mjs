@@ -1,13 +1,22 @@
-export function home({t,icon,contact,privacy,root,file,scan,downloadBase}){
+export function home({t,icon,contact,privacy,root,file,scan}){
  const scanLink=scan ? `<a class="scan" href="${scan.url}" target="_blank" rel="noopener noreferrer">
    <span class="scan-score" dir="ltr">${scan.flagged}<span>/${scan.engines}</span></span>
-   <span><strong dir="ltr">VirusTotal</strong>
+   <span><strong dir="ltr">VirusTotal · Windows</strong>
    <span class="scan-result">${t('No detections at the time of the scan.','در این اسکن هیچ موتوری فایل را مخرب تشخیص نداد.')}</span></span>
    <span class="scan-link">${t('View report','مشاهدهٔ گزارش')} <span aria-hidden="true">↗</span></span>
  </a>` : ''
- const dl=t('Download for Windows','دانلود برای ویندوز')
+ const releases='https://github.com/shalol150/Ruznegar/releases'
+ const tag='v1.5.0'
+ const base=`${releases}/download/${tag}/`
+ const platforms=[
+   {id:'windows',name:t('Windows','ویندوز'),label:t('Download for Windows','دانلود برای ویندوز'),href:base+file,
+    info:'v1.5.0 · Windows 10 (2004+) / 11 · x64',size:'EXE · 77.4 MB',note:t('Unsigned installer','نصب‌کننده بدون امضای دیجیتال')},
+   {id:'android',name:t('Android','اندروید'),label:t('Download for Android','دانلود برای اندروید'),href:base+'Ruznegar-1.0.1.apk',
+    info:'v1.0.1 · Android 8.0+',size:'APK · 7.9 MB',note:t('Signed APK','فایل نصب امضاشده')}
+ ]
+ const button=(p,short=false)=>`<a class="primary ${p.id}" href="${p.href}" aria-label="${p.label}">${icon(p.id)}${short?p.name:p.label}${icon('download')}</a>`
  const faq=[
- [t('Do I need a Google account?','حساب گوگل لازمه؟'),t('No. Choose guest mode to keep your plans on this PC. When you connect Google, your account has its own separate calendar. Guest plans stay on the PC.','خیر. در حالت مهمان کارها روی همین کامپیوتر می‌مانند. هر حساب گوگل تقویم جداگانه دارد و کارهای مهمان به آن منتقل نمی‌شوند.')],
+ [t('Do I need a Google account?','حساب گوگل لازمه؟'),t('No. Choose guest mode to keep your plans on this device. When you connect Google, your account has its own separate calendar. Guest plans stay on the original device.','خیر. در حالت مهمان کارها روی همین دستگاه می‌مانند. هر حساب گوگل تقویم جداگانه دارد و کارهای مهمان به آن منتقل نمی‌شوند.')],
  [t('Can I use both calendars together?','می‌شه هر دو تقویم رو هم‌زمان دید؟'),t('Yes. Dual mode shows the same day in both the Solar Hijri and Gregorian calendars. Switch to a single calendar whenever you like.','بله، در حالت دوگانه هر روز را هم به تاریخ شمسی و هم میلادی می‌بینی. می‌توانی یکی از دو تقویم را هم به‌تنهایی انتخاب کنی.')],
  [t('Why might Windows show a warning?','چرا ممکنه ویندوز هشدار بده؟'),t('The Windows installer is unsigned, so SmartScreen may warn that the publisher is unknown. Check the file name and SHA-256 checksum before opening it. If you are unsure about the source, do not run the installer.','فایل نصب امضای دیجیتال ندارد و ممکن است ویندوز ناشر را نشناسد. پیش از اجرا نام فایل و مقدار SHA-256 را بررسی کن. اگر از منبع مطمئن نیستی، برنامه را اجرا نکن.')],
  [t('How do I remove my data?','چطور اطلاعاتم رو پاک کنم؟'),t('Signing out keeps local copies. See the ','با خروج از حساب، نسخهٔ محلی حفظ می‌شود. راهنمای پاک کردن داده‌های دستگاه و درایو در ')+`<a href="${root}privacy/#delete">${privacy}</a>`+t(' for steps to erase local and Drive data.',' آمده است.')]
@@ -16,11 +25,11 @@ export function home({t,icon,contact,privacy,root,file,scan,downloadBase}){
   <div class="sky"></div>
   <div class="wrap split">
     <div class="intro">
-      <div class="eyebrow">${icon('windows')}${t('Ruznegar Cloud for Windows','روزنگار کلاد برای ویندوز')}</div>
+      <div class="eyebrow">${t('Ruznegar for Windows &amp; Android','روزنگار برای ویندوز و اندروید')}</div>
       <h1>${t('Two calendars.<br><em>One clear day.</em>','دو تقویم،<br><em>یک روز منظم.</em>')}</h1>
       <p>${t('Plan your day in Persian and Gregorian dates. Set reminders, track tasks and turn your month into a report.','با تاریخ شمسی و میلادی برنامه بچین، یادآور بگذار و آخر ماه گزارش کارهایت را بگیر.')}</p>
-      <a class="primary" href="#download">${icon('windows')}${dl}${icon('download')}</a>
-      <small>${t('Windows 10 / 11  ·  64-bit  ·  Works offline','ویندوز ۱۰ و ۱۱  ·  نسخهٔ ۶۴ بیتی  ·  قابل استفاده آفلاین')}</small>
+      <div class="platforms">${platforms.map(p=>button(p,true)).join('')}</div>
+      <small>${t('Direct downloads from GitHub · Works offline','دانلود مستقیم از گیت‌هاب · قابل استفاده آفلاین')}</small>
     </div>
     <section class="demo" aria-label="${t('Interactive sample planner','نمونهٔ تعاملی روزنگار')}">
       <div class="demo-bar"><span class="lights"><i></i><i></i><i></i></span><b>${t('My day','روز من')}</b><button id="today">${t('Today','امروز')}</button></div>
@@ -38,23 +47,31 @@ export function home({t,icon,contact,privacy,root,file,scan,downloadBase}){
   <h2>${t('From daily tasks to monthly totals','از کارهای روزانه تا جمع‌بندی ماه')}</h2>
   <div class="features">${[
     ['layers',t('Create a batch','ثبت گروهی'),t('Enter “Edit” once. Schedule six sessions an hour apart or choose each time yourself. Every task gets its own checkmark.','یک بار «تدوین» بنویس و شش نوبت با فاصلهٔ یک ساعت یا ساعت‌های دلخواه بساز. هر کار تیک مستقل خودش را دارد.')],
-    ['bell',t('Stay on schedule','یادآور برای هر کار'),t('Choose a pop-up, sound or quiet notification for each task. Pin the mini panel above your other windows to see what’s next.','برای هر کار پنجرهٔ یادآور، زنگ یا اعلان بی‌صدا انتخاب کن. پنل کوچک را بالای پنجره‌های دیگر نگه دار تا کار بعدی را ببینی.')],
+    ['bell',t('Stay on schedule','یادآور برای هر کار'),t('Choose a pop-up, sound or quiet notification for each task. On Windows, pin the mini panel above your other windows to see what’s next.','برای هر کار پنجرهٔ یادآور، زنگ یا اعلان بی‌صدا انتخاب کن. در ویندوز پنل کوچک را بالای پنجره‌های دیگر نگه دار تا کار بعدی را ببینی.')],
     ['chart',t('See what got done','گزارش ماهانه'),t('Group numbered titles like Edit 1 and Edit 2 automatically. Pick a Persian or Gregorian month and export a PDF or CSV.','کارهایی مثل «تدوین ۱» و «تدوین ۲» خودکار یک گروه می‌شوند. یک ماه شمسی یا میلادی انتخاب کن و خروجی PDF یا CSV بگیر.')]
     ].map(([i,h,p])=>`<article><span>${icon(i)}</span><h3>${h}</h3><p>${p}</p></article>`).join('')}</div>
  </section>
  <section class="wrap sync" id="sync"><div class="cloudart">${icon('cloud')}<div>${icon('lock')}</div></div><div>
   <div class="kicker">${t('Optional Google Drive sync','همگام‌سازی اختیاری با گوگل درایو')}</div>
-  <h2>${t('Your calendar on another PC','تقویمت روی کامپیوتر دیگر')}</h2>
+  <h2>${t('Your calendar on desktop and mobile','تقویمت روی کامپیوتر و گوشی')}</h2>
   <p>${t('Use guest mode offline, or sign in with Google to sync tasks, progress, reminders, settings and photos. Ruznegar uses your email to identify your account and accesses only its own private folder in your Google Drive.','آفلاین و در حالت مهمان کار کن یا با گوگل وارد شو تا کارها، تیک‌ها، یادآورها، تنظیمات و عکس‌ها همگام شوند. روزنگار برای شناسایی حساب از ایمیل استفاده می‌کند و در گوگل درایو فقط به پوشهٔ اختصاصی خودش دسترسی دارد.')}</p>
-  <p class="notice">${t('Google sign-in is currently limited to approved test accounts. Guest mode is available to everyone.','ورود به گوگل فعلاً فقط برای حساب‌های آزمایشی تأییدشده فعال است. استفاده در حالت مهمان برای همه آزاد است.')}</p>
+  <p class="notice">${t('Sign in with the same Google account on both devices to sync your calendar. Guest plans stay on the original device.','برای همگام‌سازی تقویم، روی هر دو دستگاه با یک حساب گوگل وارد شو. برنامه‌های مهمان روی همان دستگاه می‌مانند.')}</p>
   <a class="link" href="${root}privacy/">${privacy} ↗</a>
  </div></section>
  <section class="wrap block faq" id="faq"><div><div class="kicker">${t('Support','پشتیبانی')}</div><h2>${t('Common questions','سوالات پرتکرار')}</h2>${contact}</div>
  <div>${faq.map(([q,a])=>`<details><summary>${q}${icon('plus')}</summary><p>${a}</p></details>`).join('')}</div></section>
- <section id="download"><div class="wrap download"><div><div class="kicker">${t('Windows edition','نسخهٔ ویندوز')}</div><h2 dir="ltr">Ruznegar Cloud</h2>
- <p dir="ltr">v1.5.0 · Windows 10 (2004+) / 11 · x64 · 77.4 MB</p>
- <a class="source-link" href="https://github.com/shalol150/Ruznegar" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></svg>${t('Source code on GitHub','سورس پروژه در گیت‌هاب')} ↗</a></div>
- <div><a class="primary" href="${downloadBase}/downloads/${file}" download>${icon('windows')}${dl}${icon('download')}</a>
- <small>${t('Unsigned installer','نصب‌کننده بدون امضای دیجیتال')} · <a href="/downloads/SHA256.txt">SHA-256</a></small></div>
- ${scanLink}</div></section>`
+ <section id="download"><div class="wrap download">
+   <div><div class="kicker">${t('Downloads','دانلود')}</div><h2>${t('Get Ruznegar','دریافت روزنگار')}</h2></div>
+   <div class="release-links">
+     <a href="${releases}/tag/${tag}">${t('View GitHub release','صفحهٔ انتشار در گیت‌هاب')} ↗</a>
+     <a dir="ltr" href="${base}SHA256SUMS.txt">SHA-256 ↓</a>
+     <a class="source-link" href="https://github.com/shalol150/Ruznegar" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></svg>${t('Source code on GitHub','سورس پروژه در گیت‌هاب')} ↗</a>
+   </div>
+   <div class="installers">${platforms.map(p=>`<article>
+     <h3>${p.name}</h3><p dir="ltr">${p.info}</p>
+     ${button(p)}
+     <small><bdi dir="ltr">${p.size}</bdi> · ${p.note}</small>
+   </article>`).join('')}</div>
+   ${scanLink}
+ </div></section>`
 }

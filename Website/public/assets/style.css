@@ -1,3 +1,21 @@
+
+.platforms,.release-links{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.platforms{margin-top:30px}
+.platforms .primary{margin:0;gap:10px;padding:16px 19px;justify-content:center}
+.primary.android{background:linear-gradient(120deg,#097a70,#05625f);box-shadow:0 9px 24px #05625f30,inset 0 1px 1px #ffffff63}
+.primary.android:hover{box-shadow:0 10px 23px #05625f54}
+.release-links{gap:12px 24px;color:#0a59b7;font-size:14px;font-weight:750}
+.release-links .source-link{margin:0}
+.release-links a:hover{text-decoration:underline;text-underline-offset:4px}
+.installers{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.installers article{padding:28px 20px;border-radius:24px;background:#ffffffcf;border:1px solid #c2deef;box-shadow:0 12px 40px #0c446609;text-align:center}
+.installers h3{font-size:26px;margin:0}
+.installers p{margin:6px 0 20px;font-size:15px}
+.installers a{margin-inline:auto;justify-content:center}
+.installers small{margin:16px 0 0}
+@media(max-width:850px){.platforms,.release-links{justify-content:center}.installers{gap:14px}.installers article{padding:24px 12px}}
+@media(max-width:720px){.installers{grid-template-columns:1fr}.release-links{gap:12px 18px}}
+@media(max-width:450px){.platforms{margin-top:24px;gap:8px}.platforms .primary{flex:1;padding:14px 6px;gap:6px}.platforms .primary svg:last-child{margin:0;width:16px}.installers .primary{gap:8px;padding-inline:14px}}
 @font-face{font-family:Manrope;src:url(manrope.woff2) format('woff2');font-weight:200 800;font-display:swap}
 @font-face{font-family:Vazir;src:url(vazir.woff2) format('woff2');font-weight:100 900;font-display:swap}
 *{box-sizing:border-box}

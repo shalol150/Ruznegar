@@ -16,6 +16,7 @@ writeFileSync('public/downloads/SHA256.txt',checksum+'  '+file+'\n')
 const support=process.env.RUZNEGAR_SUPPORT || 'shayan.aghazadeh150@gmail.com'
 const contact='<a class="mail" dir="ltr" href="mailto:'+support+'">'+support+'</a>'
 const paths={
+  android:'<path d="m6 4 2 3m10-3-2 3"/><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M1 18a11 11 0 0 1 22 0H1Zm5-5a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 1 0-2.6 0Zm9.4 0a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 1 0-2.6 0Z"/>',
   windows:'<path fill="currentColor" stroke="none" d="M1 4l9-1.3v8.5H1zm10.5-1.5L23 1v10.2H11.5zM1 12.7h9v8.6L1 20zm10.5 0H23V23l-11.5-1.5z"/>',
   globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
   download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
@@ -35,7 +36,7 @@ for(const fa of [false,true]){
   const nav=['Features','Google Drive','FAQ'].map((s,i)=>'<a href="'+root+'#'+['features','sync','faq'][i]+'">'+t(s,['امکانات','گوگل درایو','سوالات'][i])+'</a>').join('')
   const privacy=t('Privacy Policy','حریم خصوصی')
   const terms=t('Terms of Use','شرایط استفاده')
-  const desc=t('Plan with Persian and Gregorian dates, create tasks in batches and export monthly reports. Ruznegar Cloud for Windows works offline with optional Google Drive sync.','با تقویم شمسی و میلادی روزنگار برای ویندوز، کارهایت را گروهی ثبت کن و گزارش ماهانه بگیر. همگام‌سازی با گوگل درایو اختیاری است.')
+  const desc=t('Plan with Persian and Gregorian dates, create tasks in batches and export monthly reports. Ruznegar for Windows and Android works offline with optional Google Drive sync.','با تقویم شمسی و میلادی روزنگار برای ویندوز و اندروید، کارهایت را گروهی ثبت کن و گزارش ماهانه بگیر. همگام‌سازی با گوگل درایو اختیاری است.')
   function page(path,title,body){
     const other=(fa?'/':'/fa/')+path
     const dir='public'+root+path
@@ -61,7 +62,7 @@ ${path?'':'<script defer src="/assets/demo.js"></script>'}
 <footer><div class="wrap foot">${brand}<div><a href="${root}privacy/">${privacy}</a><a href="${root}terms/">${terms}</a><a href="mailto:${support}">${t('Support','پشتیبانی')}</a></div><div class="author"><a href="https://github.com/shalol150" target="_blank" rel="noopener noreferrer" dir="ltr">GitHub · @shalol150 ↗</a><span>© 2026 Ruznegar</span></div></div></footer>
 </body></html>`)
   }
-  page('',t('Ruznegar Cloud · Persian and Gregorian planner for Windows','روزنگار | تقویم شمسی و میلادی برای ویندوز'),home({t,icon,contact,privacy,root,file,scan,downloadBase:localInstaller?'':'https://ruznegar.vercel.app'}))
+  page('',t('Ruznegar Cloud · Persian and Gregorian planner for Windows and Android','روزنگار | تقویم شمسی و میلادی برای ویندوز و اندروید'),home({t,icon,contact,privacy,root,file,scan}))
   for(const [slug,label] of [['privacy',privacy],['terms',terms]]){
     page(slug+'/',label+' · Ruznegar Cloud',`<article class="document"><a href="${root}">${t('← Back to Ruznegar','→ بازگشت به روزنگار')}</a><h1>${label}</h1>
       <p class="updated">${t('Effective December 21, 2026','تاریخ اجرا ۳۰ آذر ۱۴۰۵')}</p>${legal(t,contact,root)[slug]}</article>`)
