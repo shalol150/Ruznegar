@@ -1,0 +1,118 @@
+#if DESKTOP_SMOKE
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
+using Microsoft.UI.Xaml.Media;
+using Windows.Data.Pdf;
+using Windows.Storage;
+using Windows.Storage.Streams;
+
+namespace Ruznegar;
+
+public sealed partial class MainWindow
+{
+    async Task TestProductivity(Action<string,bool> check)
+    {
+        ShowPlanner();
+        await Task.Delay(500);
+        foreach (var old in vm.Plans.ToArray()) vm.Delete(old);
+        vm.Options.Mode = CalendarMode.Iranian;
+        var day = MonthReport.FirstDay(1405, 9, true);
+        vm.Selected = day;
+        ContentDialog CurrentDialog() => VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot)
+            .Select(p => p.Child).SelectMany(Descendants).OfType<ContentDialog>().Single();
+        async Task Press(Button button)
+        {
+            ((IInvokeProvider)new ButtonAutomationPeer(button).GetPattern(PatternInterface.Invoke)).Invoke();
+            await Task.Delay(550);
+        }
+        EditPlan(null, day.AddHours(9));
+        await Task.Delay(500);
+        var editor = CurrentDialog();
+        IEnumerable<T> Fields<T>() => Descendants(editor).OfType<T>();
+        Fields<TextBox>().First(t => t.Header?.ToString() == "Plan title").Text = "Edit";
+        Fields<CheckBox>().Single(b => b.Content?.ToString() == "Create a batch").IsChecked = true;
+        await Task.Delay(250);
+        check("batch preview", editor.IsPrimaryButtonEnabled && editor.PrimaryButtonText == "Add 6 plans" &&
+            Fields<TextBlock>().Any(t => t.Text.Contains("Edit 6") && t.Text.Contains("14:00")));
+        var gap = Fields<TextBox>().Single(t => t.Header?.ToString() == "Minutes apart");
+        gap.Text = "240";
+        await Task.Delay(200);
+        check("cross-midnight blocked", !editor.IsPrimaryButtonEnabled);
+        gap.Text = "45";
+        await Task.Delay(150);
+        Fields<ComboBox>().Single(t => t.Header?.ToString() == "Schedule").SelectedIndex = 1;
+        await Task.Delay(250);
+        var boxes = Fields<TextBox>().Where(t => t.PlaceholderText == "HH:mm").ToArray();
+        check("five additional custom time inputs", boxes.Length == 5);
+        boxes[4].Text = "09:00";
+        await Task.Delay(200);
+        check("duplicate blocked", !editor.IsPrimaryButtonEnabled);
+        boxes[4].Text = "۱۶:۳۵";
+        await Task.Delay(200);
+        check("valid time enables add", editor.IsPrimaryButtonEnabled);
+        await Press(Fields<Button>().Single(b => b.Name == "PrimaryButton"));
+        var tasks = vm.For(day);
+        check("save six independent tasks", tasks.Length == 6 && tasks[^1].Time == "16:35" && tasks[^1].Title == "Edit 6");
+#if GOOGLE_EDITION
+        check("distinct identities for sync", tasks.Select(t => t.CloudId).Distinct().Count() == 6);
+#endif
+        vm.Toggle(tasks[1], day);
+        check("one independent tick", vm.For(day).Count(p => p.Done(day)) == 1);
+        Dashboard(this, new RoutedEventArgs());
+        await Task.Delay(450);
+        var dash = CurrentDialog();
+        check("dashboard report button", dash.PrimaryButtonText == "Monthly report");
+        await Press(Descendants(dash).OfType<Button>().Single(b => b.Name == "PrimaryButton"));
+        await Task.Delay(450);
+        var report = CurrentDialog();
+        bool Text(string value) => Descendants(report).OfType<TextBlock>().Any(t => t.Text == value);
+        check("month summary shown", Text("آذر 1405") && Text("Edit") && Text("1 done    ·    5 open    ·    6 total"));
+        var picks = Descendants(report).OfType<ComboBox>().ToList();
+        picks.First(t => t.Header?.ToString() == "Month").SelectedIndex = 9;
+        await Task.Delay(250);
+        check("month changed and empty", Text("دی 1405") && Text("No tasks scheduled for this month."));
+        picks.First(t => t.Header?.ToString() == "Calendar").SelectedIndex = 1;
+        await Task.Delay(250);
+        check("switched calendar", Text("January 2027"));
+        picks.First(t => t.SelectedItem?.ToString() == "PDF").SelectedIndex = 1;
+        await Task.Delay(250);
+        check("CSV export choice", report.PrimaryButtonText == "Save CSV");
+        report.Hide();
+        await Task.Delay(450);
+        var samples = new List<Plan>();
+        for (int i = 0; i < 10; i++)
+        {
+            var d = day.AddDays(i * 3);
+            var batch = PlanBatch.Create(new Plan { Title = "Edit", Start = d, Project = "پروژهٔ نمونه" },
+                PlanBatch.Interval(TimeSpan.FromHours(9), 6, 75));
+            foreach (var p in batch.Take(i < 9 ? 6 : 2)) p.Completed.Add(d);
+            samples.AddRange(batch);
+        }
+        string[] labels = ["اصلاح رنگ", "صداگذاری", "Motion design", "بازبینی نهایی"];
+        for (int i = 0; i < 12; i++)
+        {
+            var d = day.AddDays(i * 2 + 1);
+            samples.Add(new Plan { Title = labels[i % 4] + " " + (i / 4 + 1), Start = d.AddHours(18),
+                Project = "Studio", Completed = i == 7 ? [] : [d] });
+        }
+        var result = new MonthReport(samples, day, true);
+        var bytes = await ReportPdf(result.Html(true));
+        string path = Path.Combine(App.Folder, "Sample.pdf");
+        await File.WriteAllBytesAsync(path, bytes);
+        await File.WriteAllTextAsync(Path.Combine(App.Folder, "Sample.csv"), "\uFEFF" + result.Csv(true));
+        var doc = await PdfDocument.LoadFromFileAsync(await StorageFile.GetFileFromPathAsync(path));
+        check($"readable PDF with {doc.PageCount} pages", doc.PageCount >= 2);
+        for (uint i = 0; i < doc.PageCount; i++)
+        {
+            using var page = doc.GetPage(i);
+            using var image = new InMemoryRandomAccessStream();
+            await page.RenderToStreamAsync(image, new PdfPageRenderOptions { DestinationWidth = 740 });
+            image.Seek(0);
+            using var file = File.Create(Path.Combine(App.Folder, $"Page-{i}.png"));
+            await image.AsStreamForRead().CopyToAsync(file);
+        }
+    }
+}
+#endif

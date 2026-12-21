@@ -1,0 +1,81 @@
+package com.ruznegar.planner
+
+import org.junit.Test
+import org.junit.Assert.*
+import java.time.*
+import org.json.JSONObject
+
+class CalendarTest {
+    @Test fun localDatesAndLabels(){
+        val date=LocalDate.of(2025,3,21)
+        val local=Plan(title="Edit 1",start=date.atTime(13,5))
+        val json=JSONObject(local.body()).put("Start","2025-03-21T13:05:00.0000000+03:30")
+        assertEquals(local,RowData("task/"+local.id,5,uid(),json.toString()).plan())
+        assertEquals("1 Farvardin 1404",date.label(true,Language.English))
+        assertEquals("۱ فروردین ۱۴۰۴",date.label(true,Language.Persian))
+        assertEquals("1404/01/01",date.formatted(true,Language.English))
+        assertEquals("۱۴۰۴/۰۱/۰۱",date.formatted(true,Language.Persian))
+        assertEquals("March 21, 2025",date.label(false,Language.English))
+    }
+    @Test fun journalMergeAndCustomTimes(){
+        val times=schedule(LocalTime.of(9,0),3,0,listOf("۱۰:۲۷","۱۴:۴۰"))
+        assertEquals(listOf("09:00","10:27","14:40"),times.map{it.format(clockFormat)})
+        val p=Plan(title="Edit",start=solarStart(1405,9).atTime(times.first()))
+        val one=RowData("task/"+p.id,639001122334455667L,uid(),p.body())
+        val deleted=one.copy(stamp=one.stamp+1,source=uid(),body=null)
+        val fromPc=readJournal(one.source,"["+one.json()+"]")
+        val fromPhone=readJournal(deleted.source,"["+deleted.json()+"]")
+        assertEquals(one,fromPc.single())
+        assertEquals(deleted,mergeRows(fromPc+fromPhone)[one.id])
+        assertEquals(deleted,mergeRows(fromPhone+fromPc)[one.id])
+        assertTrue(runCatching{readJournal(deleted.source,"["+one.json()+"]")}.isFailure)
+    }
+    @Test fun iranianRange(){
+        assertEquals(Solar(1403,12,30),LocalDate.parse("2025-03-20").parts())
+        assertEquals(Solar(1404,1,1),LocalDate.parse("2025-03-21").parts())
+        for(y in 1200..1600) for(m in 1..12) {
+            val f=solarStart(y,m)
+            assertEquals(Solar(y,m,1),f.parts())
+            val last=f.next(true).minusDays(1)
+            assertEquals(f,last.first(true))
+            assertTrue(last.parts().day in 29..31)
+        }
+    }
+    @Test fun independentBatchAndTotals(){
+        val d=solarStart(1403,12)
+        val times=schedule(LocalTime.of(9,0),6,45,null)
+        assertEquals(LocalTime.of(12,45),times.last())
+        assertEquals(LocalTime.of(16,35),parseTime("۱۶:۳۵"))
+        assertTrue(schedule(times.first(),2,0,listOf("09:00")).isEmpty())
+        assertTrue(schedule(LocalTime.of(23,0),2,60,null).isEmpty())
+        val plans=(0L..9L).flatMap { day->
+            val date=d.plusDays(day)
+            Plan(title="Edit",start=date.atStartOfDay()).batch(times).mapIndexed { i,p->
+                if (day<9 || i<2) p.toggle(date) else p
+            }
+        }
+        assertEquals(60,plans.map {it.id}.distinct().size)
+        assertEquals(Group("Edit",56,60),Report(plans,d,true).groups.single())
+        assertEquals("Edit",groupName("Edit ۳"))
+        assertEquals("Edit",groupName("Edit-1"))
+        assertEquals("تصویر",groupName("تصویر ٢"))
+        assertEquals(0,Report(plans,d.next(true),true).total)
+    }
+    @Test fun weekly(){
+        val day=solarStart(1403,12)
+        val plan=Plan(title="کار",start=day.minusDays(7).atStartOfDay(),weekly=true).toggle(day)
+        assertEquals(Group("کار",1,5),Report(listOf(plan),day,true).groups.single())
+    }
+    @Test fun windowsFormat(){
+        val date=LocalDate.parse("2026-12-20")
+        val plan=Plan(title="تدوین",start=date.atTime(8,15),alerts=7,weekly=true).toggle(date)
+        val r=RowData("task/"+plan.id,639001122334455667L,uid(),plan.body())
+        val copy=RowData.read(JSONObject(r.json().toString()))
+        assertEquals(r,copy)
+        assertEquals(plan,copy.plan())
+        assertEquals("2026-12-20T08:15:00",JSONObject(plan.body()).getString("Start"))
+        val deleted=r.copy(body=null,stamp=r.stamp+1)
+        assertTrue(deleted.newer(copy))
+        assertNull(RowData.read(JSONObject(deleted.json().toString())).plan())
+    }
+}

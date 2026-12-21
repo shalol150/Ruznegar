@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup Condition="'$(GoogleEdition)' == 'true'">
+    <BaseIntermediateOutputPath>obj/Cloud/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/Cloud/</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

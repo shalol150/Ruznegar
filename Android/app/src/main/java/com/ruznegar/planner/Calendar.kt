@@ -1,0 +1,86 @@
+package com.ruznegar.planner
+
+import java.time.*
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.UUID
+
+fun String.ascii() = map { it.digitToIntOrNull()?.digitToChar() ?: it }.joinToString("")
+fun LocalDate.weekIndex() = (dayOfWeek.value + 1) % 7
+fun LocalDate.week() = minusDays(weekIndex().toLong())
+fun LocalDate.valid() = toEpochDay() >= starts.first() && toEpochDay() < starts.last()
+fun LocalDate.label(ir:Boolean,lang:Language) = if (ir) {
+    val d = parts()
+    "${d.day.digits(lang)} ${lang.months[d.month-1]} ${d.year.digits(lang)}"
+} else format(DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH))
+fun LocalDate.formatted(ir:Boolean,lang:Language) = if (ir) parts().run {
+    "%04d/%02d/%02d".format(Locale.US,year,month,day).digits(lang)
+} else toString()
+data class Solar(val year:Int,val month:Int,val day:Int)
+fun LocalDate.parts():Solar {
+    require(valid())
+    val epoch = toEpochDay().toInt()
+    val ix = starts.binarySearch(epoch).let { if (it < 0) -it-2 else it }
+    val offset = epoch - starts[ix]
+    return if(offset < 186) Solar(1200+ix,1+offset/31,offset%31+1)
+    else Solar(1200+ix,7+(offset-186)/30,(offset-186)%30+1)
+}
+fun solarStart(year:Int,month:Int) = LocalDate.ofEpochDay(starts[year-1200].toLong())
+    .plusDays((minOf(6,month-1)*31 + maxOf(0,month-7)*30).toLong())
+fun LocalDate.first(ir:Boolean) = if(ir) minusDays(parts().day-1L) else withDayOfMonth(1)
+fun LocalDate.next(ir:Boolean):LocalDate {
+    val f=first(ir)
+    if(!ir) return f.plusMonths(1)
+    val d=f.parts()
+    return if(d.month==12) solarStart(d.year+1,1) else solarStart(d.year,d.month+1)
+}
+fun LocalDate.monthName(ir:Boolean,lang:Language) = if(ir) "${lang.months[parts().month-1]} ${parts().year.digits(lang)}"
+    else format(DateTimeFormatter.ofPattern("MMMM yyyy",Locale.ENGLISH))
+fun LocalDate.monthDays(ir:Boolean):List<LocalDate> {
+    val f=first(ir)
+    return List((next(ir).toEpochDay()-f.toEpochDay()).toInt()) { f.plusDays(it.toLong()) }
+}
+fun uid() = UUID.randomUUID().toString().replace("-","")
+val clockFormat:DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm",Locale.US)
+fun parseTime(text:String):LocalTime? {
+    val parts=text.trim().ascii().split(':')
+    if(parts.size!=2 || parts[0].length !in 1..2 || parts[1].length!=2) return null
+    return runCatching { LocalTime.of(parts[0].toInt(),parts[1].toInt()) }.getOrNull()
+}
+fun schedule(first:LocalTime, count:Int, gap:Int, custom:List<String>?):List<LocalTime> {
+    if(count !in 1..99) return emptyList()
+    if(custom!=null) {
+        val result=listOf(first)+custom.map { parseTime(it) ?: return emptyList() }
+        return result.takeIf { it.size==count && it.distinct().size==count } ?: emptyList()
+    }
+    if(count>1 && (gap !in 1..1439 || first.toSecondOfDay()/60+(count-1)*gap >= 1440)) return emptyList()
+    return List(count) {first.plusMinutes(it.toLong()*gap)}
+}
+data class Plan(
+    val id:String=uid(),val title:String,val start:LocalDateTime,val project:String="",val tag:String="Work",
+    val weekly:Boolean=false,val deadline:Boolean=false,val alerts:Int=0,val done:Set<LocalDate> = emptySet()
+) {
+    fun on(d:LocalDate) = d==start.toLocalDate() || (weekly && d>start.toLocalDate() && d.dayOfWeek==start.dayOfWeek)
+    val time:String get() = start.format(clockFormat)
+    fun toggle(d:LocalDate)=copy(done=if(d in done) done-d else done+d)
+    fun batch(times:List<LocalTime>) = times.mapIndexed { i,t ->
+        copy(id=uid(),title="$title ${i+1}",start=start.toLocalDate().atTime(t),done=emptySet())
+    }
+}
+fun List<Plan>.at(day:LocalDate) = filter {it.on(day)}.sortedBy {it.start.toLocalTime()}
+private val suffix = Regex("""(?:[\s#._–—-]*\p{Nd}+|\s*[\(\[]\p{Nd}+[\)\]])$""")
+fun groupName(title:String):String {
+    val clean=title.trim().replace(Regex("""\s+""")," ")
+    return clean.replace(suffix,"").trimEnd().ifEmpty { clean }
+}
+data class Group(val name:String,val done:Int,val total:Int)
+class Report(plans:List<Plan>,day:LocalDate,val iranian:Boolean,val lang:Language=Language.English) {
+    val period=day.monthName(iranian,lang)
+    val first=day.first(iranian)
+    val entries=day.monthDays(iranian).flatMap { d->plans.at(d).map {d to it} }
+    val done=entries.count { (d,p)->d in p.done }
+    val total=entries.size
+    val groups=entries.groupBy {groupName(it.second.title).lowercase(Locale.ROOT)}.values.map { g->
+        Group(groupName(g.first().second.title), g.count { (d,p)->d in p.done },g.size)
+    }.sortedWith(compareByDescending<Group>{it.done}.thenByDescending {it.total}.thenBy {it.name})
+}

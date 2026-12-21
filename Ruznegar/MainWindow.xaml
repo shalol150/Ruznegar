@@ -1,0 +1,137 @@
+<Window x:Class="Ruznegar.MainWindow" Title="Ruznegar"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <Grid x:Name="Root" RequestedTheme="Dark" RowDefinitions="60,*">
+  <Grid Grid.RowSpan="2" IsHitTestVisible="False">
+   <Border x:Name="SkyLight"/>
+   <Border x:Name="PoolLight"/>
+   <Border x:Name="EdgeLight"/>
+   <Image x:Name="Wallpaper" Stretch="UniformToFill" Opacity=".18"/>
+  </Grid>
+  <Grid x:Name="Chrome" ColumnDefinitions="Auto,*,Auto,*,Auto,144" Padding="20,0,0,0">
+   <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" IsHitTestVisible="False">
+    <Image x:Name="Logo" Width="35" Height="35" Stretch="Uniform"/>
+    <TextBlock x:Name="AppBrand" Text="Ruznegar" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+   </StackPanel>
+   <Grid x:Name="DragRegion" Grid.ColumnSpan="4" Background="Transparent"/>
+     <ComboBox x:Name="Mode" SelectionChanged="ModeChanged" Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="16" Margin="18,0,0,0" FontSize="13" MinWidth="125">
+      <x:String>Dual view</x:String>
+      <x:String>Iranian</x:String>
+      <x:String>Global</x:String>
+     </ComboBox>
+   <AutoSuggestBox x:Name="Search" Grid.Column="2" PlaceholderText="Search plans or dates"
+      QueryIcon="Find" VerticalAlignment="Center" Width="276" CornerRadius="18"
+      TextChanged="SearchChanged" QuerySubmitted="SearchSubmitted"/>
+   <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+    <Button x:Name="AccountButton" Visibility="Collapsed" Style="{StaticResource Tool}" AutomationProperties.Name="Google account and sync">
+     <FontIcon x:Name="AccountIcon" Glyph="&#xE77B;" FontSize="17"/>
+    </Button>
+    <Button x:Name="MiniButton" Style="{StaticResource Tool}" Click="OpenMiniPanel" ToolTipService.ToolTip="Open today's mini panel" AutomationProperties.Name="Open mini panel">
+     <StackPanel Orientation="Horizontal" Spacing="7">
+      <FontIcon Glyph="&#xE8A1;" FontSize="16"/>
+      <TextBlock x:Name="MiniLabel" Text="Mini panel" FontWeight="SemiBold" FontSize="13"/>
+     </StackPanel>
+    </Button>
+    <Button x:Name="DashboardButton" Style="{StaticResource Tool}" Click="Dashboard" ToolTipService.ToolTip="Dashboard">
+     <StackPanel Orientation="Horizontal" Spacing="8">
+      <FontIcon Glyph="&#xE9D2;" FontSize="16"/>
+      <TextBlock x:Name="DashboardLabel" Text="Dashboard" FontWeight="SemiBold" FontSize="13"/>
+     </StackPanel>
+    </Button>
+    <Button Style="{StaticResource Tool}" Click="ReminderSettings" ToolTipService.ToolTip="Reminders and startup" AutomationProperties.Name="Reminders and startup">
+     <FontIcon Glyph="&#xEA8F;" FontSize="17"/>
+    </Button>
+    <Button Style="{StaticResource Tool}" Click="Settings" ToolTipService.ToolTip="Settings" AutomationProperties.Name="Settings">
+     <FontIcon Glyph="&#xE713;" FontSize="17"/>
+    </Button>
+   </StackPanel>
+  </Grid>
+
+  <Grid x:Name="Workspace" Grid.Row="1" Padding="20,18,20,16" ColumnSpacing="18" ColumnDefinitions="*,340">
+   <Grid x:Name="CalendarPane" CornerRadius="26" BorderThickness="1" Padding="16" RowDefinitions="Auto,*,Auto">
+    <Border x:Name="CalendarShine" Grid.RowSpan="3" Margin="-16" IsHitTestVisible="False"/>
+    <Grid x:Name="Toolbar" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+     <StackPanel x:Name="Navigation" Orientation="Horizontal" VerticalAlignment="Center" CornerRadius="20" Padding="2" BorderThickness="1">
+      <Button Style="{StaticResource Tool}" Click="Previous" ToolTipService.ToolTip="Previous" AutomationProperties.Name="Previous">
+       <FontIcon Glyph="&#xE76B;" FontSize="14"/>
+      </Button>
+      <Button Style="{StaticResource Tool}" Click="Next" ToolTipService.ToolTip="Next" AutomationProperties.Name="Next">
+       <FontIcon Glyph="&#xE76C;" FontSize="14"/>
+      </Button>
+     </StackPanel>
+     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+      <TextBlock x:Name="Heading" FontWeight="SemiBold" FontSize="26" TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="Subheading" FontSize="13" Opacity=".7" TextTrimming="CharacterEllipsis"/>
+     </StackPanel>
+     <Button x:Name="Today" Grid.Column="2" Click="GoToday" Content="Today" FontWeight="SemiBold" CornerRadius="20" Padding="14,6" Height="40"/>
+     <StackPanel x:Name="Tabs" Grid.Column="3" Orientation="Horizontal" CornerRadius="22" BorderThickness="1" Padding="3" VerticalAlignment="Center"/>
+    </Grid>
+    <Grid x:Name="CalendarArea" Margin="0,12,0,0" Grid.Row="1" RowDefinitions="Auto,*">
+     <Grid x:Name="DaysHeader" ColumnSpacing="7" Padding="0,4,0,10"/>
+     <Grid x:Name="MonthGrid" Grid.Row="1" ColumnSpacing="7" RowSpacing="7"/>
+     <ScrollViewer x:Name="Timeline" Grid.Row="1" Visibility="Collapsed" HorizontalScrollMode="Disabled">
+      <Grid x:Name="HoursGrid" ColumnSpacing="4" RowSpacing="4"/>
+     </ScrollViewer>
+    </Grid>
+    <StackPanel Grid.Row="2" x:Name="Legend" Orientation="Horizontal" Spacing="16" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+   </Grid>
+   <Grid x:Name="Inspector" Grid.Column="1" CornerRadius="26" BorderThickness="1">
+    <Border x:Name="InspectorShine" IsHitTestVisible="False"/>
+    <Grid RowDefinitions="Auto,*,Auto">
+     <Grid x:Name="Hero" Height="146" CornerRadius="25,25,0,0">
+      <Image x:Name="CoverPhoto" Stretch="UniformToFill"/>
+      <Grid x:Name="PhotoShade">
+       <Grid.Background>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+         <GradientStop Color="#23000000" Offset="0"/>
+         <GradientStop Color="#35000000" Offset=".3"/>
+         <GradientStop Color="#EC090C14" Offset="1"/>
+        </LinearGradientBrush>
+       </Grid.Background>
+      </Grid>
+      <Grid>
+       <Border x:Name="Badge" Background="#A0101017" HorizontalAlignment="Left" VerticalAlignment="Top" Padding="10,5" Margin="20" CornerRadius="16">
+        <TextBlock x:Name="DateBadge" Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+       </Border>
+       <Button x:Name="Customize" Background="#A0101017" Foreground="White" CornerRadius="20" Margin="17" Width="36" Height="36" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Top"
+          Click="EditCover" ToolTipService.ToolTip="Customize date, cover and icon" AutomationProperties.Name="Customize cover">
+        <FontIcon Glyph="&#xEB9F;" FontSize="16"/>
+       </Button>
+       <StackPanel VerticalAlignment="Bottom" Margin="20,0,20,21" Spacing="3">
+        <TextBlock x:Name="DateTitle" Foreground="White" FontWeight="SemiBold" FontSize="26" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="DateSubtitle" Foreground="#EBEBF2" FontSize="14"/>
+       </StackPanel>
+      </Grid>
+     </Grid>
+     <Grid Grid.Row="1" Margin="20,0" RowDefinitions="Auto,Auto,Auto,Auto,*">
+      <Border x:Name="Divider" Height="1"/>
+      <TextBlock x:Name="Caption" Grid.Row="1" Margin="0,14,0,0" TextTrimming="CharacterEllipsis" Opacity=".74" FontSize="13"/>
+      <Grid x:Name="PlanHeading" Grid.Row="2" Margin="0,16,0,0">
+       <TextBlock Text="Tasks &amp; plans" FontSize="19" FontWeight="SemiBold"/>
+       <TextBlock x:Name="Counts" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="13"/>
+      </Grid>
+      <ProgressBar x:Name="Progress" Grid.Row="3" Height="4" Margin="0,10,0,0"/>
+      <StackPanel x:Name="EmptyState" Grid.Row="4" Spacing="14" VerticalAlignment="Center" HorizontalAlignment="Center">
+       <Border x:Name="EmptyOrb" Width="66" Height="66" CornerRadius="33" BorderThickness="1" HorizontalAlignment="Center">
+        <FontIcon x:Name="EmptyIcon" Glyph="&#xE787;" FontSize="26"/>
+       </Border>
+       <TextBlock x:Name="EmptyLabel" Text="No plans for this day" FontSize="15"/>
+      </StackPanel>
+      <ScrollViewer x:Name="PlanScroll" Grid.Row="4" Margin="0,14,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+       <StackPanel x:Name="PlanList" Spacing="9" Padding="0,0,4,5"/>
+      </ScrollViewer>
+     </Grid>
+     <Grid Grid.Row="2" Padding="20">
+      <Button x:Name="AddPlan" HorizontalAlignment="Stretch" Height="46" CornerRadius="23" Click="NewPlan">
+       <StackPanel Orientation="Horizontal" Spacing="8">
+        <FontIcon Glyph="&#xE710;" FontSize="15"/>
+        <TextBlock Text="Add plan" FontWeight="SemiBold"/>
+       </StackPanel>
+      </Button>
+     </Grid>
+    </Grid>
+   </Grid>
+  </Grid>
+  <InfoBar Grid.Row="1" x:Name="Notice" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="22" MaxWidth="600" CornerRadius="10"/>
+ </Grid>
+</Window>

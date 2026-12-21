@@ -1,0 +1,187 @@
+using Ruznegar;
+using Microsoft.EntityFrameworkCore;
+using System.Globalization;
+
+void Check(bool test, string label)
+{
+    if (!test) throw new InvalidOperationException(label);
+    Console.WriteLine("PASS  " + label);
+}
+
+var file = Path.Combine(Path.GetTempPath(), $"ruz-{Guid.NewGuid():N}.db");
+var date = new DateTime(2026,12,18);
+Check(date.Jalali() == "27 Azar 1405" && date.Saturday().Day == 12, "Dual date and Saturday week start");
+Check(Dates.Parse("1405/09/27") == date && Dates.Parse("2026-12-18") == date &&
+    Dates.Parse("1405/13/33") == null, "Search both calendars and reject invalid dates");
+Check(Dates.Parse("1404/01/01") == new DateTime(2025,3,21) && Dates.Parse("1403/12/30") != null, "Nowruz after leap Esfand");
+using (var vm = new PlannerViewModel(file))
+{
+    Check(!vm.Plans.Any() && !vm.Covers.Any() && vm.Options.Wallpaper == "", "First launch is empty");
+}
+using (var old = new PlannerDb(file))
+{
+    old.Plans.Add(new Plan { Title = "Demo", Start = date, Example = true, Completed = [date] });
+    old.Plans.Add(new Plan { Title = "Edited", Start = date, Remind = true });
+    old.Covers.AddRange(
+        new Cover { Date = date, Image = "image_1.png", Caption = "Demo", Example = true },
+        new Cover { Date = date.AddDays(1), Image = "image_2.png" },
+        new Cover { Date = date.AddDays(2), Image = "image_3.png", Icon = "★", Caption = "Mine" },
+        new Cover { Date = date.AddDays(3), Image = "/photos/image_1.png" });
+    old.Settings.Single().Wallpaper = "image_2.png";
+    old.SaveChanges();
+    old.Database.ExecuteSqlRaw("ALTER TABLE Settings DROP COLUMN Alerts");
+    old.Database.ExecuteSqlRaw("ALTER TABLE Settings DROP COLUMN PopupCorner");
+    old.Database.ExecuteSqlRaw("ALTER TABLE Plans DROP COLUMN Channels");
+    old.Database.ExecuteSqlRaw("ALTER TABLE Settings DROP COLUMN CloseToTray");
+    old.Database.ExecuteSqlRaw("ALTER TABLE Settings DROP COLUMN BackgroundPreset");
+}
+using (var vm = new PlannerViewModel(file))
+{
+    Check(vm.Plans.Single().Title == "Edited" && vm.Covers.Count() == 2 &&
+        vm.Photo(date.AddDays(2)) is { Icon: "★", Caption: "Mine", Image: "" } &&
+        vm.Photo(date.AddDays(3))?.Image == "/photos/image_1.png" && vm.Options.Wallpaper == "",
+        "Upgrade clears samples and bundled images while retaining custom data");
+    Check(vm.Options.CloseToTray && vm.Options.Alerts == ReminderChannels.All &&
+        vm.Plans.Single().EnabledAlerts(vm.Options) == ReminderChannels.Both &&
+        vm.Options.PopupCorner == PopupCorner.BottomLeft, "Upgrade retains visual reminders without adding a bell");
+    var changed = vm.Options.Copy();
+    changed.Alerts = ReminderChannels.Popup;
+    changed.PopupCorner = PopupCorner.TopRight;
+    changed.CloseToTray = false;
+    vm.ChangeSettings(changed);
+    vm.Delete(vm.Plans.Single());
+    foreach (var cover in vm.Covers.ToArray()) vm.SetCover(new Cover { Date = cover.Date });
+    vm.Options.Wallpaper = "/photos/background.png";
+    vm.ChangeSettings(vm.Options);
+}
+using (var old = new PlannerDb(file))
+    old.Database.ExecuteSqlRaw("ALTER TABLE Settings DROP COLUMN BackgroundPreset");
+using (var vm = new PlannerViewModel(file))
+{
+    Check(!vm.Plans.Any() && !vm.Covers.Any() && vm.Options.Wallpaper == "/photos/background.png" &&
+        vm.Options.BackgroundPreset == "",
+        "No reseeding on reopen and custom wallpaper preserved");
+    var plan = new Plan { Title = "Studio", Start = date.AddHours(14), Weekly = true, Remind = true };
+    vm.Put(plan);
+    vm.Toggle(plan, date);
+    Check(!plan.On(date.AddDays(-7)) && plan.On(date.AddDays(7)) && !plan.Done(date.AddDays(7)), "Independent weekly completion");
+    var next = date.AddDays(7).AddHours(14);
+    Check(vm.Due(next).Count() == 1 && !vm.Due(next.AddMinutes(1)).Any(), "One reminder per occurrence");
+    vm.Move(plan, date.AddDays(7), next.AddDays(1).AddHours(2));
+    Check(plan.Start == date.AddDays(1).AddHours(16) && plan.Done(date.AddDays(1)), "Move a series and its history");
+    vm.SetCover(new Cover { Date = date, Image = "first.png" });
+    vm.SetCover(new Cover { Date = date, Icon = "★", Image = "second.png" });
+    for (int i = 0; i < 60; i++)
+    {
+        vm.Selected = date.AddMonths(i);
+        foreach (var mode in Enum.GetValues<CalendarMode>())
+        {
+            vm.Options.Mode = mode;
+            var days = vm.Days;
+            if (days[0].DayOfWeek != DayOfWeek.Saturday || days.Length % 7 != 0 ||
+                days[0] > vm.First || days[^1] < vm.End.AddDays(-1) || !days.Contains(vm.Selected))
+                throw new Exception("Invalid month");
+        }
+    }
+    vm.Options.BackgroundPreset = "ocean";
+    vm.ChangeSettings(vm.Options);
+}
+using (var vm = new PlannerViewModel(file))
+{
+    Check(vm.Options.BackgroundPreset == "ocean" && vm.Options.Wallpaper == "/photos/background.png",
+        "Background preset persists independently of the photo");
+    Check(vm.Options.Alerts == ReminderChannels.Popup && !vm.Options.CloseToTray && vm.Options.PopupCorner == PopupCorner.TopRight,
+        "Alert and tray preferences survive appearance changes and restarts");
+    Check(vm.Global && vm.Photo(date) is { Icon: "★", Image: "second.png" } && vm.Plans.Single().Done(date.AddDays(1)), "SQLite settings, images, completion and edits after reopen");
+    vm.Delete(vm.Plans.Single());
+    vm.SetCover(new Cover { Date = date });
+    Check(!vm.Plans.Any() && !vm.Covers.Any(), "Remove plans and covers");
+    var late = new Plan { Title = "Late", Start = date.AddHours(23).AddMinutes(58), Remind = true };
+    vm.Put(late);
+    vm.Put(new Plan { Title = "Too old", Start = date.AddHours(23).AddMinutes(40), Remind = true });
+    vm.Put(new Plan { Title = "Silent", Start = date.AddDays(1) });
+    Check(vm.Due(date.AddDays(1).AddMinutes(2)).Single() == late && late.LastReminder == late.Start,
+        "Startup catch-up respects the reminder flag, time limit and original date across midnight");
+    foreach (var item in vm.Plans.ToArray()) vm.Delete(item);
+    vm.Options.BackgroundPreset = "";
+    vm.ChangeSettings(vm.Options);
+}
+using (var vm = new PlannerViewModel(file))
+{
+    Check(vm.Options.BackgroundPreset == "" && vm.Options.Wallpaper == "/photos/background.png",
+        "Switching back to the original photo survives restart");
+    vm.Options.Alerts = ReminderChannels.All;
+    vm.ChangeSettings(vm.Options);
+    for (int mask = 0; mask <= 7; mask++)
+        vm.Put(new Plan { Title = mask.ToString(), Start = date.AddHours(8), Weekly = true,
+            Remind = mask != 0, Channels = (ReminderChannels)mask });
+}
+using (var vm = new PlannerViewModel(file))
+{
+    var at = date.AddHours(8);
+    Check(!vm.Due(at.AddSeconds(-1)).Any(), "No premature alerts");
+    var due = vm.Due(at).ToArray();
+    Check(due.Length == 7 && due.All(p => p.EnabledAlerts(vm.Options) == (ReminderChannels)int.Parse(p.Title))
+        && !vm.Due(at.AddSeconds(1)).Any(), "All seven alert combinations and the silent plan persist independently");
+    var bell = due.Single(p => p.Channels == ReminderChannels.Bell);
+    var edit = bell.Copy();
+    edit.Channels = ReminderChannels.Popup;
+    vm.Put(edit);
+    Check(!vm.Due(at).Any() && vm.Due(at.AddDays(7)).Single(p => p.Id == bell.Id).Channels == ReminderChannels.Popup,
+        "Editing delivery does not repeat the current alert and applies to the next weekly occurrence");
+    var all = due.Single(p => p.Channels == ReminderChannels.All);
+    vm.Options.Alerts = ReminderChannels.Windows | ReminderChannels.Bell;
+    Check(all.EnabledAlerts(vm.Options) == vm.Options.Alerts && bell.EnabledAlerts(vm.Options) == ReminderChannels.None,
+        "Global controls only mute channels selected by the plan");
+}
+using (var vm = new PlannerViewModel(file))
+{
+    foreach (var item in vm.Plans.ToArray()) vm.Delete(item);
+    var month = MonthReport.FirstDay(1403, 12, true);
+    var schedule = PlanBatch.Interval(TimeSpan.FromHours(9), 6, 45);
+    Check(PlanBatch.ReadTime("۱۶:۰۵", out var custom) && schedule[^1] == new TimeSpan(12, 45, 0) &&
+        custom == new TimeSpan(16, 5, 0) && !PlanBatch.ReadTime("24:15", out _), "Interval and custom Persian time entry");
+    var template = new Plan { Title = "Edit", Start = month, Project = "A", Remind = true, Channels = ReminderChannels.Popup };
+    try { vm.AddBatch(template, [custom, custom]); throw new Exception("Duplicate accepted"); } catch (ArgumentException) { }
+    try { PlanBatch.Interval(TimeSpan.FromHours(23), 2, 60); throw new Exception("Midnight rollover"); } catch (ArgumentException) { }
+    Check(!vm.Plans.Any(), "Invalid batch is not partially added");
+    vm.AddBatch(template, schedule);
+    var items = vm.For(month);
+    vm.Toggle(items[2], month);
+    Check(items.Length == 6 && items[0].Title == "Edit 1" && items[^1].Title == "Edit 6" &&
+        items.All(t => t.Project == "A" && t.SelectedAlerts == ReminderChannels.Popup) &&
+        items.Count(t => t.Done(month)) == 1, "Independent numbered plans with the same project and alerts");
+    foreach (var p in items.Where(p => !p.Done(month))) vm.Toggle(p, month);
+    for (int i = 1; i < 10; i++)
+    {
+        template.Start = month.AddDays(i);
+        vm.AddBatch(template, schedule);
+        foreach (var p in vm.For(template.Start).Take(i == 9 ? 2 : 6)) vm.Toggle(p, template.Start);
+    }
+    vm.Put(new Plan { Title = "Outside", Start = month.AddDays(-1) });
+    vm.Put(new Plan { Title = "New year", Start = month.AddDays(30) });
+    vm.Put(new Plan { Title = "هفتگی", Start = month.AddDays(-7), Weekly = true, Completed = [month, month.AddDays(7)] });
+    vm.Put(new Plan { Title = "تصویر ۱", Start = month.AddDays(29), Completed = [month.AddDays(29)] });
+}
+using (var vm = new PlannerViewModel(file))
+{
+    var report = new MonthReport(vm.Plans, new DateTime(2025,3,20), true);
+    Check(report.Groups.First() == new WorkGroup("Edit", 56, 60) && report.Done == 59 &&
+        report.Total == 66 && report.Groups.Contains(new WorkGroup("هفتگی", 2, 5)) &&
+        report.Groups.Contains(new WorkGroup("تصویر", 1, 1)), "56 edits, leap Esfand boundaries and independent weekly counts");
+    Check(report.First == new DateTime(2025,2,19) && report.End == new DateTime(2025,3,21) &&
+        new MonthReport(vm.Plans, report.End, true).Groups.All(g => g.Title != "Edit") &&
+        new MonthReport(vm.Plans, report.End, false).Groups.Any(g => g.Title == "New year"), "Independent Gregorian and Iranian months");
+    Check(new[] { "Edit 1", "Edit ۳", "Edit٢", "Edit #8", "Edit (04)", "Edit-6" }.All(x =>
+        MonthReport.GroupName(x) == "Edit") && MonthReport.GroupName("4K edit") == "4K edit" &&
+        MonthReport.GroupName("123") == "123", "Only trailing numbering is grouped");
+    Check(report.Csv(false).Contains("\"Edit\",\"56\",\"4\",\"60\"") && !report.Csv(false).Contains("Edit 6") &&
+        report.Csv(true).Contains("Edit 6") && report.Html(true).Contains("1403/12/30") &&
+        !report.Html(false).Contains("Edit 6"), "Summary and optional daily details");
+    var literal = new MonthReport([new Plan { Title = "=1+2", Project = "<img>", Start = report.First }], report.First, false);
+    Check(literal.Html(true).Contains("&lt;img&gt;") && literal.Csv(true).Contains("\"'=1+2\""),
+        "Literal report text in HTML and CSV");
+}
+Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+File.Delete(file);
+Console.WriteLine("PASS  180 calendar grids");

@@ -1,0 +1,91 @@
+# Ruznegar · روزنگار
+
+A Persian and Gregorian planner for Windows and Android. Start with a local calendar, or connect Google Drive to sync a separate calendar across your devices.
+
+[Website](https://ruznegar.vercel.app/) · [فارسی](https://ruznegar.vercel.app/fa/) · [Windows download and scan report](https://ruznegar.vercel.app/#download) · [Privacy](https://ruznegar.vercel.app/privacy/)
+
+![Ruznegar planner](docs/feature.jpg)
+
+## Projects
+
+| Directory | What it contains |
+| --- | --- |
+| [Ruznegar](Ruznegar/) | C# and WinUI 3 desktop app with a movable mini panel, reminders and dual calendars |
+| [Checks](Checks/) | Windows planner regression tests |
+| [Android](Android/) | Native Kotlin and Jetpack Compose app with English and Persian UI, offline storage and a widget |
+| [Website](Website/) | Bilingual static site, interactive planner preview and SHA-256-linked VirusTotal report |
+| [tools](tools/) | Windows icon, installer and cloud edition build scripts |
+
+## Android
+
+Open [Android](Android/) in Android Studio with SDK 36 and JDK 17. From that folder run `.\gradlew.bat testDebugUnitTest assembleDebug`. English is the default. Choose **Settings → Language → فارسی** to use the Persian interface.
+
+<p><img src="docs/tasks.png" width="235" alt="Daily tasks in English"> <img src="docs/report.png" width="235" alt="Monthly report in Persian"> <img src="docs/settings.png" width="235" alt="Language and calendar settings"></p>
+
+## Download and verification
+
+The [Windows 1.5.0 x64 installer](https://ruznegar.vercel.app/downloads/Ruznegar-Google-Setup-1.5.0-x64.exe) is unsigned. Compare its [SHA-256 digest](https://ruznegar.vercel.app/downloads/SHA256.txt) and inspect the [VirusTotal report](https://www.virustotal.com/gui/file/246683e63c4aab12584998cc1d032ed294768df5df65708496c7e5ad156a0e46/detection) before running it. The scan only describes the specific file at the time of analysis.
+
+## Local development and sync
+
+Offline builds need no Google credentials. For your own cloud build, use your own Google Cloud project. Enable the Drive API, configure OAuth and register the desktop client and Android package/signing certificate in the same project. Use your own desktop configuration locally as `google-desktop.json` and change the project ID check in `tools/Build-Cloud.ps1` for your fork. Never commit credentials, private signing keys, personal calendars or build outputs.
+
+Google sync uses the private Drive application folder with `drive.appdata`. The Windows operating instructions below apply to the desktop app.
+
+## Today's mini panel
+
+Select **Mini panel** in the toolbar or right-click the tray icon and choose **Open mini panel**. Drag the header to move it. Use the pin to keep it above other windows. Click a task to mark it complete or undo completion. **Open calendar** takes you to today.
+
+The panel follows the calendar's appearance and always shows today's tasks, including weekly occurrences. It stays visible when you send the calendar to the tray. It remembers its location and pin setting. If you quit with the panel open, it returns at the next launch. Close it with **×** to keep it hidden.
+
+## Reminders and startup
+
+- In **Add plan** or **Edit plan**, choose any combination of **Notification**, **Pop-up** and **Bell sound** under **Remind me at start**. Leave all three unchecked for a silent plan with no alerts. **Test** previews the currently selected options. Changes to a weekly plan apply to the series.
+- The toolbar bell opens global controls. Switching a channel off here mutes it across all plans without changing each plan's selections. Choose any of the four corners under **Desktop pop-up position**. **Test reminder** previews the location before saving. Pop-ups last 15 seconds and previews last 5 seconds. Windows controls the native notification banner position.
+- The app plays its own short chime only when **Bell sound** is enabled. Native banners are silent to avoid duplicate sounds. Existing plans retain their visual reminder settings. Reminders use local time, skip completed plans and check the previous ten minutes on startup.
+- By default, closing the window leaves Ruznegar in the system tray. Click the tray icon or launch the app again to reopen the calendar. To stop reminders and fully close the app, right-click the tray icon and select **Exit**, or select **Exit app** in the bell dialog.
+- The installer offers **Start Ruznegar in the system tray when I sign in**. Change this later using **Start with Windows** in the bell dialog. The setting is per Windows user. If you move the portable EXE, switch startup off and on again from its new location.
+
+## Planning
+
+Select **Add plan → Create a batch**, enter a base title and set the date and first time. Choose **Interval** for equal gaps in minutes, or **Custom times** for separate 24-hour times. Each numbered plan can be completed and edited independently. If you choose **Repeat weekly**, each new plan repeats on its own.
+
+Open **Dashboard → Monthly report** to choose an Iranian or Gregorian month and year. The report counts checkmarks on the scheduled dates, including each weekly occurrence. Titles with trailing numbers share a group. Turn **Include individual tasks** off for just the summary. Save a PDF using the Windows WebView2 runtime, a UTF-8 CSV for spreadsheets, or a standalone HTML file. Exports are local and include only the current calendar.
+
+The calendar starts empty. On upgrade, Ruznegar removes records marked as examples and detaches the three retired built-in images, including pictures chosen from the old preset gallery. It preserves edited plans, imported images, custom icons and captions.
+
+The dark and light themes use translucent panels, soft lighting and Windows acrylic blur. If blur is unavailable, the panels use a solid tint.
+
+- Select a date, then **Add plan**. Choose a category, schedule a time, enter a project name, or mark the plan as a deadline. Click a plan title to edit it. Use its circle to mark it complete.
+- **Repeat weekly** repeats on the same weekday starting from the plan date. Completing a routine applies to one date. Editing, deleting or moving a routine affects the entire series, including past dates.
+- Drag a plan from the right panel onto a date to keep its time. In Week or Day view, drop a plan on another hour to keep its minutes and change its hour. Use the edit dialog to choose an exact minute.
+- **Choose application** attaches a Windows executable. Click its play button in the right panel when ready. Launching is always manual.
+- **Dashboard** shows this Saturday–Friday week's completed occurrences, today's plans, open deadlines and project totals. Each weekly series counts once toward project progress, based on its next occurrence including today.
+- Search by title, project, category, cover caption or date. Try `1405-09-27` and `2026-12-18` for the same date. Dual and Iranian modes follow Jalali months. Global mode follows Gregorian months.
+- Use the picture button to change the selected date's photo, caption and icon. The top gear controls theme, accent and background.
+- In **Settings → Background**, select a gradient or solid color to preview it on the calendar. **Save** keeps it and **Cancel** restores the previous background. **Choose photo** imports an image. Switching to a color keeps that photo available under **My photo**.
+
+## Local files
+
+Ruznegar works offline. It stores the release database in `%LOCALAPPDATA%\Ruznegar\planner.db` and copies imported photos into that directory. Removing a cover detaches the photo and leaves the local copy in place. To back up your planner, close the app and copy the entire data directory. Debug builds use a separate `development.db`. There is no Google Calendar connection.
+
+## Development
+
+The solution uses C#, WinUI 3, XAML, CommunityToolkit.Mvvm, EF Core and SQLite. The calendar rules and database-backed view model are in `Ruznegar/Core`. The native window handles rendering, dialogs, drag and drop, notifications and application launching.
+
+Use a Windows x64 machine with the .NET 9 SDK. Run these commands from the project folder. Exit the release app from the tray before republishing.
+
+```powershell
+dotnet restore Ruznegar.sln
+dotnet build Ruznegar.sln --no-restore -c Release
+dotnet run --project Checks -c Release --no-build
+dotnet publish Ruznegar -c Release --no-restore -o Release
+dotnet publish Ruznegar -c Release --no-restore -p:PublishSingleFile=true -o .local/portable
+Copy-Item -LiteralPath .local/portable/Ruznegar.exe -Destination .\Ruznegar.exe
+```
+
+The application icon is checked into `Ruznegar/Assets`. To regenerate the ten Windows icon sizes and the matching title-bar PNG, run `.\tools\New-RuznegarIcon.ps1` on Windows before publishing.
+
+To rebuild the installer, install Inno Setup 6, run `dotnet restore Ruznegar.sln`, then run `.\tools\Build-Installer.ps1`. The script runs the checks and packages a fresh self-contained release under `Installer`. For a file-only check, run the installer with `/EXTRACTONLY=1 /DIR="C:\path\to\an\empty\folder"` to skip registration and shortcuts.
+
+The checks use a temporary SQLite database. They cover dual dates, leap years, grid bounds, recurrence, reminder deduplication, photo replacement, clean startup, upgrades from demo data and persistence.

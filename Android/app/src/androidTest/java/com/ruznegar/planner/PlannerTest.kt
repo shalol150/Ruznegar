@@ -1,0 +1,135 @@
+package com.ruznegar.planner
+
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+import java.time.LocalDate
+
+class PlannerTest {
+    @get:Rule val ui=createAndroidComposeRule<MainActivity>()
+    @Test fun englishFirstAndPersianAfterRestart(){
+        val original=ui.activity.style
+        assertEquals(Language.English,ui.activity.lang)
+        ui.onNodeWithText("Settings").performClick()
+        ui.onNodeWithText("Language").assertExists()
+        ui.onNodeWithText("فارسی").performClick()
+        ui.waitUntil(8000L){ui.onAllNodesWithText("زبان").fetchSemanticsNodes().isNotEmpty()}
+        ui.activityRule.scenario.recreate()
+        ui.onNodeWithText("زبان").assertExists()
+        assertEquals(Language.Persian,ui.activity.lang)
+        assertEquals(original,ui.activity.style)
+        ui.onNodeWithText("English").performClick()
+        ui.waitUntil(8000L){ui.onAllNodesWithText("Language").fetchSemanticsNodes().isNotEmpty()}
+        assertEquals(Language.English,ui.activity.lang)
+        assertEquals(original,ui.activity.style)
+    }
+
+    @Test fun windowsToPhoneAndBack(){
+        val store=ui.activity.store
+        check(store.account=="guest" && store.plans().isEmpty())
+        val profile=uid()
+        val pc=uid()
+        val date=LocalDate.of(2026,12,21)
+        val p=Plan(title="Edit 1",start=date.atTime(12,30),project="Windows",alerts=7,weekly=true)
+        val fromPc=RowData("task/"+p.id,639001122334455667L,pc,p.body())
+        val entries=mutableMapOf(("ruz-v1-journal-"+pc) to ("["+fromPc.json()+"]"))
+        val drive=object:JournalDrive {
+            override fun list()=entries.map{(key,data)->Remote(key,key,data.hashCode().toString())}
+            override fun read(entry:Remote)=entries.getValue(entry.id).toByteArray()
+            override fun write(name:String,existing:String?,data:String){
+                assertEquals("ruz-v1-journal-"+store.device,name)
+                assertEquals(if(name in entries)name else null,existing)
+                entries[name]=data
+            }
+        }
+        val session=SyncSession()
+        fun sync()=session.sync(store,profile,drive,ui.activity.cacheDir)
+        sync()
+        assertTrue(store.plans().isEmpty())
+        assertEquals(listOf(p),store.plans(profile))
+        try {
+            store.select(profile)
+            store.save(listOf(p.toggle(date)))
+            sync()
+            val phoneJournal=entries.getValue("ruz-v1-journal-"+store.device)
+            val reply=readJournal(store.device,phoneJournal).single()
+            assertEquals(p.toggle(date),reply.plan())
+            entries["ruz-v1-journal-"+pc]="["+fromPc.copy(stamp=reply.stamp+1,body=null).json()+"]"
+            sync()
+            assertTrue(store.plans(profile).isEmpty())
+            sync()
+            assertTrue(store.plans(profile).isEmpty())
+        } finally {
+            store.select()
+            store.writableDatabase.delete("journal","profile=?",arrayOf(profile))
+        }
+    }
+    @Test fun notificationSkipsCompleted(){
+        val ctx=ui.activity
+        val store=ctx.store
+        check(store.account=="guest" && store.plans().isEmpty())
+        val notifications=ctx.getSystemService(android.app.NotificationManager::class.java)
+        org.junit.Assume.assumeTrue(notifications.areNotificationsEnabled())
+        val t=java.time.LocalDateTime.now().withNano(0)
+        val task=Plan(title="یادآور آزمایشی",start=t,alerts=1)
+        val done=task.copy(id=uid()).toggle(t.toLocalDate())
+        try {
+            store.save(listOf(task,done))
+            val intent=android.content.Intent(Alarms.DUE)
+                .putExtra("time",t.toString()).putExtra("profile",store.account)
+            ReminderReceiver().onReceive(ctx,intent)
+            ui.waitUntil(5000L){ notifications.activeNotifications.any{it.tag==task.id} }
+            assertFalse(notifications.activeNotifications.any{it.tag==done.id})
+        } finally {
+            notifications.cancel(task.id,1)
+            notifications.cancel(done.id,1)
+            store.save(listOf(task,done),true)
+        }
+    }
+
+    @Test fun batchCompletionAndReport() {
+        val day=LocalDate.now().plusDays(1)
+        val store=ui.activity.store
+        check(store.account=="guest" && store.plans().isEmpty())
+        ui.runOnIdle{ui.activity.active=day}
+        try {
+            ui.onNodeWithContentDescription("Add task").performClick()
+            ui.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Edit")
+            ui.onNodeWithText("Create a batch").performScrollTo().performClick()
+            ui.onNodeWithText("Add 6 tasks").assertIsEnabled().performClick()
+            ui.onNodeWithContentDescription("Complete Edit 1").performClick()
+            ui.waitForIdle()
+            val saved=store.plans().at(day)
+            assertEquals(6,saved.size)
+            assertEquals(6,saved.map{it.id}.distinct().size)
+            assertEquals(listOf("09:00","10:00","11:00","12:00","13:00","14:00"),saved.map{it.time})
+            assertEquals(setOf(day),saved.first().done)
+            assertTrue(saved.drop(1).all{it.done.isEmpty()})
+            ui.activityRule.scenario.recreate()
+            ui.onNodeWithContentDescription("Reopen Edit 1").assertExists()
+            ui.onNodeWithText("Report").performClick()
+            ui.onNodeWithText("Monthly report").assertExists()
+            val report=Report(store.plans(),day,true)
+            assertEquals(listOf(Group("Edit",1,6)),report.groups)
+            assertTrue(report.csv(true).contains("Edit 6"))
+            assertTrue(report.csv(true).contains("Completed"))
+            assertTrue(Report(store.plans(),day,true,Language.Persian).csv(true).contains("انجام‌شده"))
+            val pdf=File(ui.activity.cacheDir,"test.pdf")
+            pdf.outputStream().use{report.pdf(it,true)}
+            PdfRenderer(ParcelFileDescriptor.open(pdf,ParcelFileDescriptor.MODE_READ_ONLY)).use{
+                assertTrue(it.pageCount>=1)
+                it.openPage(0).close()
+            }
+            pdf.delete()
+            ui.onNodeWithText("Settings").performClick()
+            ui.waitForIdle()
+        } finally {
+            ui.runOnIdle{ui.activity.save(store.plans().filter{it.title.matches(Regex("Edit [1-6]"))},true)}
+        }
+    }
+}

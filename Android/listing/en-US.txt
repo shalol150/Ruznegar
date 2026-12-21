@@ -1,0 +1,22 @@
+App name
+Ruznegar
+
+Short description
+Plan tasks with Persian and Gregorian dates, reminders and monthly reports.
+
+Full description
+See Persian and Gregorian dates together, or choose the calendar you use most. Switch between English and Persian without changing your calendar.
+
+Plan your day
+Create one task or a batch of numbered tasks. Choose a regular interval or set a different time for each task. Mark each one complete independently. Add weekly repeats and reminders when you need them.
+
+Review your month
+Pick a Persian or Gregorian month. Ruznegar groups numbered task titles so you can see how many you completed. Save a PDF or CSV with optional daily details.
+
+Keep your plans close
+See today’s tasks on a home screen widget. Choose light or dark mode, accent colors and backgrounds.
+
+Start offline in guest mode. Connect Google Drive if you want a separate account calendar that syncs with Ruznegar Cloud for Windows. Guest tasks stay on your device. Sync requires Google Play services and an internet connection. Notification timing depends on device permissions.
+
+Release notes
+English and Persian interface with a saved language preference, dual calendars, batch tasks, reminders, monthly reports and optional Drive sync.
