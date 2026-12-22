@@ -35,7 +35,7 @@ try{
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  page.on('response',r=>{if(r.status()>=400) errors.push(r.url())})
- for(const size of [1440,940,851,390,320]){
+ for(const size of [1920,1440,940,851,390,320]){
  await page.setViewportSize({width:size,height:size>850?900:844})
  for(const lang of ['','fa/'])for(const slug of ['','privacy/','terms/']){
  await page.goto(base+'/'+lang+slug)
@@ -60,6 +60,13 @@ try{
  for(const logo of await page.locator('a.repo-button').all()){
     assert.equal(await logo.getAttribute('href'),'https://github.com/shalol150/Ruznegar')
     assert.ok(await logo.isVisible())
+    if(size>=851){
+       const gap=await logo.evaluate(el=>{
+          const a=el.previousElementSibling.getBoundingClientRect(),b=el.getBoundingClientRect()
+          return Math.max(a.left-b.right,b.left-a.right)
+       })
+       assert.ok(gap>=0 && gap<=5,'Unexpected desktop GitHub button gap: '+gap)
+    }
  }
  assert.equal(await page.locator('#download a[data-checksums]:visible').getAttribute('href'),downloads+'SHA256SUMS.txt')
  const report=page.locator('#download a.scan')
@@ -113,5 +120,5 @@ try{
  assert.equal(await page.locator('.hero .windows').getAttribute('href'),releases)
  assert.ok(await page.locator('.scan').isHidden())
  assert.deepEqual(errors,[])
- console.log('30 layouts, 2 languages, links, checkboxes, dates and FAQs passed')
+ console.log('36 layouts, 2 languages, links, checkboxes, dates and FAQs passed')
 }finally{await browser?.close();server.close()}

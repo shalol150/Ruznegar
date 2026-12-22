@@ -175,3 +175,11 @@ h1{font-size:clamp(42px,9vw,64px);margin:18px 0}.sky{background-size:auto 70%,co
 @media(max-width:1050px){.platforms .primary{padding-inline:12px;gap:7px}.platforms .primary svg:last-child{margin:0}}
 @media(max-width:450px){.platforms{gap:7px}.platforms .primary{padding:14px 6px;gap:6px}.repo-button{flex-basis:48px;border-radius:15px}.repo-button svg{width:22px;height:22px}}
 @media(max-width:390px){.platforms .primary svg:last-child,.download-actions .primary svg:last-child{display:none}.download-actions .primary{padding-inline:10px}.download-actions{gap:7px}}
+@media(min-width:851px){
+  .platforms,.download-actions{column-gap:5px;flex-wrap:nowrap}
+  .platforms .windows{margin-inline-end:5px}
+  .download-actions{width:fit-content;max-width:100%;margin-inline:auto}
+  .download-actions>a,.platforms .repo-button{margin:0}
+  .download-actions .primary,.platforms .android{border-start-end-radius:9px;border-end-end-radius:9px}
+  .repo-button{border-start-start-radius:9px;border-end-start-radius:9px;flex-basis:54px;min-width:54px}
+}
