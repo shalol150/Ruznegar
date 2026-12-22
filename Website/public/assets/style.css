@@ -11,7 +11,7 @@
 .installers article{padding:28px 20px;border-radius:24px;background:#ffffffcf;border:1px solid #c2deef;box-shadow:0 12px 40px #0c446609;text-align:center}
 .installers h3{font-size:26px;margin:0}
 .installers p{margin:6px 0 20px;font-size:15px}
-.installers a{margin-inline:auto;justify-content:center}
+.installers .primary{justify-content:center}
 .installers small{margin:16px 0 0}
 @media(max-width:850px){.platforms,.release-links{justify-content:center}.installers{gap:14px}.installers article{padding:24px 12px}}
 @media(max-width:720px){.installers{grid-template-columns:1fr}.release-links{gap:12px 18px}}
@@ -162,3 +162,16 @@ h1{font-size:clamp(42px,9vw,64px);margin:18px 0}.sky{background-size:auto 70%,co
 .intro small{background:#f5fbffda;color:#1c4060;width:fit-content;padding:4px 12px;border-radius:20px;font-weight:750}
 @media(max-width:850px){.intro small{margin-inline:auto}}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*{transition:none!important}}
+[hidden]{display:none!important}
+.platforms,.download-actions{display:flex;align-items:stretch;gap:10px}
+.download-actions{justify-content:center}
+.platforms .primary,.download-actions .primary{margin:0}
+.platforms .primary{padding:16px 18px}
+.repo-button{background:#ffffffdb;border:1px solid #bfd6ea;border-radius:17px;display:grid;place-items:center;flex:0 0 58px;color:#102848;box-shadow:0 6px 16px #123c6914}
+.repo-button svg{width:25px;height:25px}
+.repo-button:hover,.repo-button:focus-visible{color:white;background:#102848;transform:translateY(-2px)}
+[data-download][aria-busy]{cursor:progress;opacity:.78}
+.installers [data-sum]{color:#0a59b7;text-decoration:underline;margin-inline-start:6px}
+@media(max-width:1050px){.platforms .primary{padding-inline:12px;gap:7px}.platforms .primary svg:last-child{margin:0}}
+@media(max-width:450px){.platforms{gap:7px}.platforms .primary{padding:14px 6px;gap:6px}.repo-button{flex-basis:48px;border-radius:15px}.repo-button svg{width:22px;height:22px}}
+@media(max-width:390px){.platforms .primary svg:last-child,.download-actions .primary svg:last-child{display:none}.download-actions .primary{padding-inline:10px}.download-actions{gap:7px}}

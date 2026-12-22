@@ -1,20 +1,21 @@
-export function home({t,icon,contact,privacy,root,file,scan}){
- const scanLink=scan ? `<a class="scan" href="${scan.url}" target="_blank" rel="noopener noreferrer">
+export function home({t,icon,contact,privacy,root,scan}){
+ const scanLink=scan ? `<a class="scan" hidden data-digest="sha256:${scan.digest}" href="${scan.url}" target="_blank" rel="noopener noreferrer">
    <span class="scan-score" dir="ltr">${scan.flagged}<span>/${scan.engines}</span></span>
    <span><strong dir="ltr">VirusTotal · Windows</strong>
    <span class="scan-result">${t('No detections at the time of the scan.','در این اسکن هیچ موتوری فایل را مخرب تشخیص نداد.')}</span></span>
    <span class="scan-link">${t('View report','مشاهدهٔ گزارش')} <span aria-hidden="true">↗</span></span>
  </a>` : ''
- const releases='https://github.com/shalol150/Ruznegar/releases'
- const tag='v1.5.0'
- const base=`${releases}/download/${tag}/`
+ const repo='https://github.com/shalol150/Ruznegar'
+ const releases=repo+'/releases'
+ const repoLabel=t('Ruznegar on GitHub','روزنگار در گیت‌هاب')
+ const repoButton=`<a class="repo-button" href="${repo}" target="_blank" rel="noopener noreferrer" title="${repoLabel}" aria-label="${repoLabel}">${icon('github')}</a>`
  const platforms=[
-   {id:'windows',name:t('Windows','ویندوز'),label:t('Download for Windows','دانلود برای ویندوز'),href:base+file,
-    info:'v1.5.0 · Windows 10 (2004+) / 11 · x64',size:'EXE · 77.4 MB',note:t('Unsigned installer','نصب‌کننده بدون امضای دیجیتال')},
-   {id:'android',name:t('Android','اندروید'),label:t('Download for Android','دانلود برای اندروید'),href:base+'Ruznegar-1.0.1.apk',
-    info:'v1.0.1 · Android 8.0+',size:'APK · 7.9 MB',note:t('Signed APK','فایل نصب امضاشده')}
+   {id:'windows',name:t('Windows','ویندوز'),label:t('Download for Windows','دانلود برای ویندوز'),
+    info:'Windows 10 (2004+) / 11 · x64',format:'EXE',note:t('Unsigned installer','نصب‌کننده بدون امضای دیجیتال')},
+   {id:'android',name:t('Android','اندروید'),label:t('Download for Android','دانلود برای اندروید'),
+    info:'Android 8.0+',format:'APK',note:t('Signed APK','فایل نصب امضاشده')}
  ]
- const button=(p,short=false)=>`<a class="primary ${p.id}" href="${p.href}" aria-label="${p.label}">${icon(p.id)}${short?p.name:p.label}${icon('download')}</a>`
+ const button=(p,short=false)=>`<a class="primary ${p.id}" data-download="${p.id}" href="${releases}" aria-label="${p.label}">${icon(p.id)}${short?p.name:p.label}${icon('download')}</a>`
  const faq=[
  [t('Do I need a Google account?','حساب گوگل لازمه؟'),t('No. Choose guest mode to keep your plans on this device. When you connect Google, your account has its own separate calendar. Guest plans stay on the original device.','خیر. در حالت مهمان کارها روی همین دستگاه می‌مانند. هر حساب گوگل تقویم جداگانه دارد و کارهای مهمان به آن منتقل نمی‌شوند.')],
  [t('Can I use both calendars together?','می‌شه هر دو تقویم رو هم‌زمان دید؟'),t('Yes. Dual mode shows the same day in both the Solar Hijri and Gregorian calendars. Switch to a single calendar whenever you like.','بله، در حالت دوگانه هر روز را هم به تاریخ شمسی و هم میلادی می‌بینی. می‌توانی یکی از دو تقویم را هم به‌تنهایی انتخاب کنی.')],
@@ -28,8 +29,8 @@ export function home({t,icon,contact,privacy,root,file,scan}){
       <div class="eyebrow">${t('Ruznegar for Windows &amp; Android','روزنگار برای ویندوز و اندروید')}</div>
       <h1>${t('Two calendars.<br><em>One clear day.</em>','دو تقویم،<br><em>یک روز منظم.</em>')}</h1>
       <p>${t('Plan your day in Persian and Gregorian dates. Set reminders, track tasks and turn your month into a report.','با تاریخ شمسی و میلادی برنامه بچین، یادآور بگذار و آخر ماه گزارش کارهایت را بگیر.')}</p>
-      <div class="platforms">${platforms.map(p=>button(p,true)).join('')}</div>
-      <small>${t('Direct downloads from GitHub · Works offline','دانلود مستقیم از گیت‌هاب · قابل استفاده آفلاین')}</small>
+      <div class="platforms">${platforms.map(p=>button(p,true)).join('')}${repoButton}</div>
+      <small>${t('Latest stable releases from GitHub','دانلود آخرین نسخهٔ پایدار از گیت‌هاب')}</small>
     </div>
     <section class="demo" aria-label="${t('Interactive sample planner','نمونهٔ تعاملی روزنگار')}">
       <div class="demo-bar"><span class="lights"><i></i><i></i><i></i></span><b>${t('My day','روز من')}</b><button id="today">${t('Today','امروز')}</button></div>
@@ -63,14 +64,14 @@ export function home({t,icon,contact,privacy,root,file,scan}){
  <section id="download"><div class="wrap download">
    <div><div class="kicker">${t('Downloads','دانلود')}</div><h2>${t('Get Ruznegar','دریافت روزنگار')}</h2></div>
    <div class="release-links">
-     <a href="${releases}/tag/${tag}">${t('View GitHub release','صفحهٔ انتشار در گیت‌هاب')} ↗</a>
-     <a dir="ltr" href="${base}SHA256SUMS.txt">SHA-256 ↓</a>
-     <a class="source-link" href="https://github.com/shalol150/Ruznegar" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></svg>${t('Source code on GitHub','سورس پروژه در گیت‌هاب')} ↗</a>
+     <a href="${releases}">${t('GitHub releases','نسخه‌ها در گیت‌هاب')} ↗</a>
+     <a dir="ltr" hidden data-checksums href="${releases}">SHA-256 ↓</a>
+     <a class="source-link" href="${repo}" target="_blank" rel="noopener noreferrer">${icon('github')}${t('Source code on GitHub','سورس پروژه در گیت‌هاب')} ↗</a>
    </div>
-   <div class="installers">${platforms.map(p=>`<article>
-     <h3>${p.name}</h3><p dir="ltr">${p.info}</p>
-     ${button(p)}
-     <small><bdi dir="ltr">${p.size}</bdi> · ${p.note}</small>
+   <div class="installers">${platforms.map(p=>`<article data-installer="${p.id}">
+     <h3>${p.name}</h3><p dir="ltr"><span data-version></span>${p.info}</p>
+     <div class="download-actions">${button(p)}${repoButton}</div>
+     <small><bdi dir="ltr">${p.format}<span data-size></span></bdi> · <span data-note="${p.note}">${t('GitHub Releases','انتشارهای گیت‌هاب')}</span> <a data-sum hidden dir="ltr" href="${releases}">SHA-256 ↓</a></small>
    </article>`).join('')}</div>
    ${scanLink}
  </div></section>`
