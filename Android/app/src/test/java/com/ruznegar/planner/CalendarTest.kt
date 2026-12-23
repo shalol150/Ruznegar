@@ -41,6 +41,23 @@ class CalendarTest {
             assertTrue(last.parts().day in 29..31)
         }
     }
+    @Test fun consecutiveTasks(){
+        val first=LocalDate.of(2025,3,20)
+        val p=Plan(title="Edit",start=first.atTime(23,45),alerts=7,project="A",deadline=true,done=setOf(first))
+        val tasks=listOf(p).consecutive("۳".ascii().toInt())
+        assertEquals(3,tasks.map{it.id}.distinct().size)
+        assertEquals((0L..2L).map{p.start.plusDays(it)},tasks.map{it.start})
+        assertTrue(tasks.all{it.title=="Edit" && it.project=="A" && it.alerts==7 && it.deadline && it.done.isEmpty()})
+        assertTrue(tasks.at(first.plusDays(7)).isEmpty())
+        assertEquals(1,Report(tasks,first,true).total)
+        assertEquals(2,Report(tasks,first.plusDays(1),true).total)
+        val paired=p.batch(listOf(LocalTime.NOON,LocalTime.of(14,30))).consecutive(3)
+        assertEquals(6,paired.map{it.id}.distinct().size)
+        assertEquals(listOf("Edit 1","Edit 2"),paired.at(first.plusDays(2)).map{it.title})
+        assertTrue(runCatching{listOf(p).consecutive(0)}.isFailure)
+        assertTrue(runCatching{listOf(p).consecutive(367)}.isFailure)
+        assertTrue(runCatching{listOf(p.copy(weekly=true)).consecutive(2)}.isFailure)
+    }
     @Test fun independentBatchAndTotals(){
         val d=solarStart(1403,12)
         val times=schedule(LocalTime.of(9,0),6,45,null)

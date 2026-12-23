@@ -7,18 +7,24 @@
 
 A Persian and Gregorian planner for Windows and Android. Start with a local calendar, or connect Google Drive to sync a separate calendar across your devices.
 
-[Website](https://ruznegar.vercel.app/) · [فارسی](https://ruznegar.vercel.app/fa/) · [GitHub Release](https://github.com/shalol150/Ruznegar/releases/tag/v1.5.0) · [Privacy](https://ruznegar.vercel.app/privacy/)
+[Website](https://ruznegar.vercel.app/) · [فارسی](https://ruznegar.vercel.app/fa/) · [GitHub Release](https://github.com/shalol150/Ruznegar/releases/latest) · [Privacy](https://ruznegar.vercel.app/privacy/)
 
 ## Downloads
 
 | Platform | Version | Download |
 | --- | --- | --- |
-| Windows 10 (2004+) and 11, x64 | 1.5.0 | [Windows installer · EXE](https://github.com/shalol150/Ruznegar/releases/download/v1.5.0/Ruznegar-Google-Setup-1.5.0-x64.exe) |
-| Android 8.0 and later | 1.0.1 | [Android app · APK](https://github.com/shalol150/Ruznegar/releases/download/v1.5.0/Ruznegar-1.0.1.apk) |
+| Windows 10 (2004+) and 11, x64 | 1.6.0 | [Windows installer · EXE](https://github.com/shalol150/Ruznegar/releases/download/v1.6.0/Ruznegar-Google-Setup-1.6.0-x64.exe) |
+| Android 8.0 and later | 1.1.0 | [Android app · APK](https://github.com/shalol150/Ruznegar/releases/download/v1.6.0/Ruznegar-1.1.0.apk) |
 
-[SHA-256 checksums for both downloads](https://github.com/shalol150/Ruznegar/releases/download/v1.5.0/SHA256SUMS.txt) · [Windows VirusTotal report](https://www.virustotal.com/gui/file/246683e63c4aab12584998cc1d032ed294768df5df65708496c7e5ad156a0e46/detection)
+[SHA-256 checksums for both downloads](https://github.com/shalol150/Ruznegar/releases/download/v1.6.0/SHA256SUMS.txt)
 
-The Android APK is signed. The Windows installer is unsigned, so SmartScreen may show an unknown publisher warning. The scan covers only the Windows file at the time of analysis.
+**Windows** — Quit Ruznegar Cloud from the tray. Run the new installer and keep the existing installation folder. The Windows installer is unsigned. Check the SHA-256 before opening it.
+
+**Android** — Open the signed APK and choose **Update** over the previous GitHub release. If Android reports a signature conflict, stop and check the installed edition. Uninstalling deletes local guest data.
+
+## Consecutive days
+
+Choose a start date and time when adding a task, enable **Repeat for consecutive days**, and enter the number of days including the first day. A three-day plan starting on Monday ends on Wednesday. Each day has its own checkmark, reminders, and editable task. Use **Create a batch** as well to repeat several time slots each day. The limit is 366 days and 1,000 tasks per save.
 
 ![Ruznegar planner](docs/feature.jpg)
 

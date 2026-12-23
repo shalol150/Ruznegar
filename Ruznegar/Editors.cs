@@ -73,17 +73,67 @@ public sealed partial class MainWindow
         var jalali = Label(draft.Start.Jalali(), 13, Accent, true);
         date.DateChanged += (_, _) => jalali.Text = date.Date?.Date.Jalali() ?? "Choose a date";
         panel.Children.Add(jalali);
+        var weekly = new CheckBox { Content = "Repeat weekly", IsChecked = draft.Weekly };
+        var daily = new CheckBox { Content = "Repeat for consecutive days" };
+        var dayCount = new TextBox { Header = "Number of days", Text = "7", MaxLength = 3, Width = 128 };
+        var range = Label("", 13, Accent, true);
+        range.Width = 245;
+        range.TextWrapping = TextWrapping.Wrap;
+        var dayFields = Row(12);
+        dayFields.Children.Add(dayCount);
+        dayFields.Children.Add(range);
+        int Days() => daily.IsChecked != true ? 1 :
+            int.TryParse(PlanBatch.Digits(dayCount.Text), out int value) ? value : 0;
         Func<TimeSpan[]?> batch = () => null;
         var dialog = Dialog(current == null ? "Add plan" : "Edit plan", panel, current == null ? "Add plan" : "Save changes");
         void Validate()
         {
             var times = batch();
+            int days = Days();
+            int total = days * (times?.Length ?? 1);
+            bool validRange = days is >= 1 and <= PlanBatch.MaxDays && total <= PlanBatch.MaxPlans;
+            if (daily.IsChecked == true)
+            {
+                range.Foreground = validRange ? Accent : Gold;
+                if (!validRange) range.Text = days is < 1 or > PlanBatch.MaxDays
+                    ? $"Enter 1 to {PlanBatch.MaxDays} days." : $"Add up to {PlanBatch.MaxPlans} plans at once.";
+                else if (date.Date is { } start)
+                {
+                    var last = start.Date.AddDays(days - 1);
+                    range.Text = $"Last day: {last:MMM d, yyyy}\n{last.Jalali()}";
+                }
+                else range.Text = "Choose a start date.";
+            }
             dialog.IsPrimaryButtonEnabled = date.Date.HasValue && !string.IsNullOrWhiteSpace(title.Text) &&
-                times is not { Length: 0 };
-            if (current == null) dialog.PrimaryButtonText = times == null ? "Add plan" :
-                times.Length == 0 ? "Add plans" : $"Add {times.Length} plans";
+                times is not { Length: 0 } && validRange;
+            if (current == null) dialog.PrimaryButtonText = !validRange || total == 0 ? "Add plans" :
+                total == 1 ? "Add plan" : $"Add {total} plans";
         }
-        if (current == null) batch = BatchOptions(panel, title, time, Validate);
+        if (current == null)
+        {
+            var dailyPanel = new StackPanel { Spacing = 6, Background = Tile, CornerRadius = new(15),
+                Padding = new(12, 6, 12, 7) };
+            var help = Label("Includes the start date. Each plan has its own checkmark.", 12, Muted);
+            help.TextWrapping = TextWrapping.Wrap;
+            dailyPanel.Children.Add(daily);
+            dailyPanel.Children.Add(dayFields);
+            dailyPanel.Children.Add(help);
+            panel.Children.Add(dailyPanel);
+            void RefreshDays()
+            {
+                bool on = daily.IsChecked == true;
+                date.Header = on ? "Start date" : "Date";
+                dayFields.Visibility = help.Visibility = Show(on);
+                if (on) weekly.IsChecked = false;
+                weekly.IsEnabled = !on;
+                Validate();
+            }
+            daily.Checked += (_, _) => RefreshDays();
+            daily.Unchecked += (_, _) => RefreshDays();
+            dayCount.TextChanged += (_, _) => Validate();
+            RefreshDays();
+            batch = BatchOptions(panel, title, time, Validate);
+        }
         var fields = Row(12);
         var tag = new ComboBox { Header = "Category", ItemsSource = new[] { "Work", "Creative", "Personal",
             "Wellness", "Family", "Cultural" }, SelectedItem = draft.Tag, Width = 135 };
@@ -97,7 +147,6 @@ public sealed partial class MainWindow
         fields.Children.Add(tag);
         fields.Children.Add(project);
         panel.Children.Add(fields);
-        var weekly = new CheckBox { Content = "Repeat weekly", IsChecked = draft.Weekly };
         var deadline = new CheckBox { Content = "Deadline", IsChecked = draft.Deadline };
         var toggles = Row(24);
         toggles.Children.Add(weekly);
@@ -178,7 +227,8 @@ public sealed partial class MainWindow
         draft.Channels = Selection();
         draft.Remind = draft.Channels != ReminderChannels.None;
         var target = draft.Weekly && current != null ? when.Date + (draft.Start.Date - current.Start.Date) : draft.Start.Date;
-        if (batch() is { } times) vm.AddBatch(draft, times);
+        var times = batch();
+        if (times != null || daily.IsChecked == true) vm.AddBatch(draft, times, Days());
         else vm.Put(draft);
         vm.Selected = target;
     }

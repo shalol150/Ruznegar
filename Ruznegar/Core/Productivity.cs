@@ -6,6 +6,8 @@ namespace Ruznegar;
 public static class PlanBatch
 {
     public const int Limit = 99;
+    public const int MaxDays = 366;
+    public const int MaxPlans = 1000;
     public static string Digits(string text) => new(text.Select(c => c switch
     {
         >= '۰' and <= '۹' => (char)('0' + c - '۰'),
@@ -25,27 +27,33 @@ public static class PlanBatch
         return Enumerable.Range(0, count).Select(i => first + TimeSpan.FromMinutes(i * minutes)).ToArray();
     }
 
-    public static Plan[] Create(Plan template, IReadOnlyList<TimeSpan> times)
+    public static Plan[] Create(Plan template, IReadOnlyList<TimeSpan>? times, int days = 1)
     {
         string title = template.Title.Trim();
-        if (times.Count is < 2 or > Limit || title.Length == 0 || $"{title} {times.Count}".Length > 180)
+        if (days is < 1 or > MaxDays || (days > 1 && template.Weekly) ||
+            days * (times?.Count ?? 1) > MaxPlans)
+            throw new ArgumentException("Check the day range and total number of plans.");
+        bool numbered = times != null;
+        if (title.Length is 0 or > 180 || (times != null &&
+            (times.Count is < 2 or > Limit || $"{title} {times.Count}".Length > 180)))
             throw new ArgumentException("Check the batch size and title.");
+        times ??= [template.Start.TimeOfDay];
         if (times.Any(t => t < TimeSpan.Zero || t.TotalDays >= 1) || times.Distinct().Count() != times.Count)
             throw new ArgumentException("Use a different time for each plan on the same day.");
-        return times.Select((t, i) => new Plan
+        return Enumerable.Range(0, days).SelectMany(day => times.Select((t, i) => new Plan
         {
-            Title = $"{title} {i + 1}", Start = template.Start.Date + t, Tag = template.Tag,
+            Title = numbered ? $"{title} {i + 1}" : title, Start = template.Start.Date.AddDays(day) + t, Tag = template.Tag,
             Project = template.Project, Application = template.Application, Weekly = template.Weekly,
             Deadline = template.Deadline, Remind = template.Remind, Channels = template.Channels
-        }).ToArray();
+        })).ToArray();
     }
 }
 
 public sealed partial class PlannerViewModel
 {
-    public void AddBatch(Plan template, IReadOnlyList<TimeSpan> times)
+    public void AddBatch(Plan template, IReadOnlyList<TimeSpan>? times, int days = 1)
     {
-        var items = PlanBatch.Create(template, times);
+        var items = PlanBatch.Create(template, times, days);
         db.Plans.AddRange(items);
         Save();
     }

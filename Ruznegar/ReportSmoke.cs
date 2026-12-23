@@ -32,6 +32,18 @@ public sealed partial class MainWindow
         var editor = CurrentDialog();
         IEnumerable<T> Fields<T>() => Descendants(editor).OfType<T>();
         Fields<TextBox>().First(t => t.Header?.ToString() == "Plan title").Text = "Edit";
+        var daily = Fields<CheckBox>().Single(b => b.Content?.ToString() == "Repeat for consecutive days");
+        daily.IsChecked = true;
+        await Task.Delay(250);
+        var dayCount = Fields<TextBox>().Single(t => t.Header?.ToString() == "Number of days");
+        dayCount.Text = "0";
+        await Task.Delay(150);
+        check("empty range disabled", !editor.IsPrimaryButtonEnabled);
+        dayCount.Text = "۳";
+        await Task.Delay(200);
+        check("inclusive daily preview", editor.PrimaryButtonText == "Add 3 plans" &&
+            Fields<TextBlock>().Any(t => t.Text.Contains(day.AddDays(2).Jalali())));
+        daily.IsChecked = false;
         Fields<CheckBox>().Single(b => b.Content?.ToString() == "Create a batch").IsChecked = true;
         await Task.Delay(250);
         check("batch preview", editor.IsPrimaryButtonEnabled && editor.PrimaryButtonText == "Add 6 plans" &&

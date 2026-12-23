@@ -145,6 +145,29 @@ using (var vm = new PlannerViewModel(file))
     try { vm.AddBatch(template, [custom, custom]); throw new Exception("Duplicate accepted"); } catch (ArgumentException) { }
     try { PlanBatch.Interval(TimeSpan.FromHours(23), 2, 60); throw new Exception("Midnight rollover"); } catch (ArgumentException) { }
     Check(!vm.Plans.Any(), "Invalid batch is not partially added");
+    var start = new DateTime(2025,3,20,23,45,0);
+    var daily = new Plan { Title = " Edit ", Start = start, Project = "A", Tag = "Creative", Deadline = true,
+        Remind = true, Channels = ReminderChannels.Bell, Application = "example.exe" };
+    foreach (int invalid in new[] { 0, -1, PlanBatch.MaxDays + 1 })
+        try { vm.AddBatch(daily, null, invalid); throw new Exception("Invalid range accepted"); } catch (ArgumentException) { }
+    try { vm.AddBatch(daily, schedule, 200); throw new Exception("Oversized batch accepted"); } catch (ArgumentException) { }
+    Check(!vm.Plans.Any(), "Bad day counts never save a partial range");
+    vm.AddBatch(daily, null, int.Parse(PlanBatch.Digits("۳")));
+    var days = vm.Plans.OrderBy(p => p.Start).ToArray();
+    Check(days.Length == 3 && days.Select(p => p.Id).Distinct().Count() == 3 &&
+        days.Select(p => p.Start).SequenceEqual(Enumerable.Range(0,3).Select(i => start.AddDays(i))) &&
+        days.All(p => p.Title == "Edit" && p.Application == daily.Application && p.Tag == daily.Tag && p.Deadline &&
+            p.Project == "A" && !p.Weekly && p.SelectedAlerts == ReminderChannels.Bell),
+        "Consecutive dates include the selected start and preserve time and settings across Nowruz");
+    vm.Toggle(days[1],start.Date.AddDays(1));
+    Check(days[0].Completed.Count == 0 && days[2].Completed.Count == 0 && !vm.For(start.Date.AddDays(7)).Any() &&
+        new MonthReport(vm.Plans, start.Date, true).Total == 1 &&
+        new MonthReport(vm.Plans, start.Date.AddDays(1), true).Groups.Single() == new WorkGroup("Edit",1,2),
+        "Separate completion and correct month totals on either side of Nowruz");
+    foreach (var item in days) vm.Delete(item);
+    var repeated = PlanBatch.Create(template, schedule, 3);
+    Check(repeated.Length == 18 && repeated[6].Title == "Edit 1" && repeated[17].Title == "Edit 6" &&
+        repeated[17].Start == month.AddDays(2) + schedule[^1], "Batch numbering and time restart each day");
     vm.AddBatch(template, schedule);
     var items = vm.For(month);
     vm.Toggle(items[2], month);

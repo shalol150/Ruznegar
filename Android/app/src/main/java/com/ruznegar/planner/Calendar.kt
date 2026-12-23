@@ -67,6 +67,18 @@ data class Plan(
         copy(id=uid(),title="$title ${i+1}",start=start.toLocalDate().atTime(t),done=emptySet())
     }
 }
+const val MAX_DAYS = 366
+const val MAX_TASKS = 1000
+
+// Materialize separate tasks so editing or completing one date never changes another.
+fun List<Plan>.consecutive(days:Int):List<Plan> {
+    require(days in 1..MAX_DAYS && isNotEmpty() && size <= MAX_TASKS / days)
+    require(all { !it.weekly && it.start.toLocalDate().valid() &&
+        it.start.toLocalDate().plusDays(days - 1L).valid() })
+    return (0 until days).flatMap { offset ->
+        map { it.copy(id=uid(),start=it.start.plusDays(offset.toLong()),done=emptySet()) }
+    }
+}
 fun List<Plan>.at(day:LocalDate) = filter {it.on(day)}.sortedBy {it.start.toLocalTime()}
 private val suffix = Regex("""(?:[\s#._–—-]*\p{Nd}+|\s*[\(\[]\p{Nd}+[\)\]])$""")
 fun groupName(title:String):String {

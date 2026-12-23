@@ -39,6 +39,8 @@ import java.time.*
     var first by rememberSaveable {mutableStateOf(old?.start?.toLocalTime() ?:
         if(date==app.today) LocalTime.of((LocalTime.now().hour+1).coerceAtMost(23),0) else LocalTime.of(9,0))}
     var batch by rememberSaveable {mutableStateOf(false)}
+    var consecutive by rememberSaveable {mutableStateOf(false)}
+    var daysText by rememberSaveable {mutableStateOf("7")}
     var number by rememberSaveable {mutableStateOf("6")}
     var interval by rememberSaveable {mutableStateOf("60")}
     var custom by rememberSaveable {mutableStateOf(false)}
@@ -47,7 +49,10 @@ import java.time.*
     val gap=interval.ascii().toIntOrNull() ?: 0
     fun other(i:Int)=customTimes[i] ?: first.plusMinutes(i*gap.coerceIn(1,1439).toLong())
     val times=schedule(first,n,gap,if(batch&&custom)(1 until n).map{other(it).format(clockFormat)} else null)
-    val ok=name.isNotBlank() && times.isNotEmpty() && (!batch||n>=2)
+    val days=if(consecutive) daysText.ascii().toIntOrNull() ?: 0 else 1
+    val end=if(days in 1..MAX_DAYS) date.plusDays(days-1L).takeIf { it.valid() } else null
+    val total=n*days
+    val ok=name.isNotBlank() && times.isNotEmpty() && (!batch||n>=2) && end!=null && total<=MAX_TASKS
     var deleting by remember {mutableStateOf(false)}
     fun close(){app.adding=false;app.editor=null}
     fun pick(time:LocalTime,update:(LocalTime)->Unit){
@@ -58,7 +63,8 @@ import java.time.*
         val done=old?.done.orEmpty().map{it.plusDays(delta)}.filter{weekly||it==date}.toSet()
         val p=Plan(old?.id ?: uid(),name.trim(),date.atTime(first),project.trim(),tag,weekly,deadline,alerts,done)
         if(old==null || !weekly || delta!=0L)app.active=date
-        app.save(if(batch)p.batch(times) else listOf(p))
+        val oneDay=if(batch)p.batch(times) else listOf(p)
+        app.save(if(consecutive)oneDay.consecutive(days) else oneDay)
         if(app.page>1)app.page=0
     }
     val ir=app.style.iranian
@@ -73,6 +79,7 @@ import java.time.*
             Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()).padding(vertical=10.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Entry(name,lang.title,Modifier.fillMaxWidth()){name=it.take(if(batch)177 else 180)}
+                if(consecutive)Text(lang.pick("Start date and time","تاریخ و ساعت شروع"),fontSize=13.sp,color=subtle)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick={calendar=!calendar},modifier=Modifier.weight(1.6f)){
                         Text(date.label(ir,lang),maxLines=2,fontSize=13.sp)
@@ -86,6 +93,24 @@ import java.time.*
                     DateGrid(date,ir,emptyList(),true,lang){date=it;calendar=false}
                 }
                 if(old?.weekly==true)Text(lang.weeklyNotice,color=accent,fontSize=13.sp)
+                if(old==null)Choice(lang.pick("Repeat for consecutive days","تکرار در روزهای متوالی"),consecutive){
+                    consecutive=it
+                    if(it) weekly=false
+                }
+                if(consecutive)Glass {
+                    Entry(daysText,lang.pick("Number of days","تعداد روزها"),Modifier.fillMaxWidth(),true){
+                        if(it.length<=3 && it.all(Char::isDigit))daysText=it
+                    }
+                    when {
+                        end==null -> Text(lang.pick("Choose 1–366 days within the calendar.","بین ۱ تا ۳۶۶ روز در محدودهٔ تقویم انتخاب کن."),color=MaterialTheme.colorScheme.error)
+                        total>MAX_TASKS -> Text(lang.pick("Add up to 1,000 tasks at once.","در هر نوبت حداکثر ۱۰۰۰ کار ثبت کن."),color=MaterialTheme.colorScheme.error)
+                        else -> {
+                            val last=end.label(ir,lang)
+                            Text(lang.pick("Last day: $last","روز آخر: $last"),color=accent)
+                            Text(lang.pick("Includes the start date. Each task has its own checkmark.","روز شروع هم حساب می‌شود. هر کار تیک جداگانه دارد."),fontSize=13.sp,color=subtle)
+                        }
+                    }
+                }
                 if(old==null)Choice(lang.batch,batch){batch=it}
                 if(batch)Glass {
                     if(name.trim().length>177)Text(lang.lengthLimit,color=MaterialTheme.colorScheme.error)
@@ -118,7 +143,7 @@ import java.time.*
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     lang.tags.forEach{(key,value)-> Pill(value,key==tag){tag=key}}
                 }
-                Choice(lang.repeatWeekly,weekly){weekly=it}
+                if(!consecutive)Choice(lang.repeatWeekly,weekly){weekly=it}
                 Choice(lang.hasDeadline,deadline){deadline=it}
                 Glass{
                     Text(lang.startReminder,color=accent)
@@ -130,7 +155,8 @@ import java.time.*
             }
             Button(onClick={save()},enabled=ok && (!batch || name.trim().length<=177),
                 modifier=Modifier.padding(vertical=12.dp).fillMaxWidth().height(52.dp)){
-                Text(if(old!=null)lang.saveChanges else if(batch)lang.pick("Add $n tasks","ثبت ${n.digits(lang)} کار") else lang.saveTask,fontSize=16.sp)
+                Text(if(old!=null)lang.saveChanges else if((batch||consecutive) && total>1 && ok)
+                    lang.pick("Add $total tasks","ثبت ${total.digits(lang)} کار") else lang.saveTask,fontSize=16.sp)
             }
         }
     }

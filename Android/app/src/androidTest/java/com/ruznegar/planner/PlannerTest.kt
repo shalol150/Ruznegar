@@ -92,6 +92,31 @@ class PlannerTest {
         }
     }
 
+    @Test fun consecutiveDays(){
+        val day=LocalDate.of(2025,3,20)
+        val store=ui.activity.store
+        check(store.account=="guest" && store.plans().isEmpty())
+        ui.runOnIdle{ui.activity.active=day}
+        try {
+            ui.onNodeWithContentDescription("Add task").performClick()
+            ui.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Edit")
+            ui.onNodeWithText("Repeat for consecutive days").performScrollTo().performClick()
+            val days=ui.onNodeWithText("Number of days")
+            days.performScrollTo().performTextReplacement("0")
+            ui.onNodeWithText("Save task").assertIsNotEnabled()
+            days.performTextReplacement("۳")
+            ui.onNodeWithText("Add 3 tasks").assertIsEnabled().performClick()
+            ui.onNodeWithContentDescription("Complete Edit").performClick()
+            ui.waitForIdle()
+            val items=store.plans().sortedBy { it.start }
+            assertEquals(3,items.size)
+            assertEquals(3,items.map { it.id }.distinct().size)
+            assertEquals((0L..2L).map {day.plusDays(it)},items.map{it.start.toLocalDate()})
+            assertTrue(items.all{it.title=="Edit" && it.time=="09:00" && !it.weekly})
+            assertEquals(setOf(day),items.first().done)
+            assertTrue(items.drop(1).all{it.done.isEmpty()})
+        } finally { store.save(store.plans(),true) }
+    }
     @Test fun batchCompletionAndReport() {
         val day=LocalDate.now().plusDays(1)
         val store=ui.activity.store
