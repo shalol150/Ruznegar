@@ -9,6 +9,33 @@ void Check(bool test, string label)
 }
 
 var file = Path.Combine(Path.GetTempPath(), $"ruz-{Guid.NewGuid():N}.db");
+using (var releases = System.Text.Json.JsonDocument.Parse("""
+    [
+      {"draft":false,"prerelease":true,"published_at":"2026","tag_name":"preview","assets":[]},
+      {"draft":true,"prerelease":false,"published_at":"2026","tag_name":"pending","assets":[]},
+      {"draft":false,"prerelease":false,"published_at":"2026","tag_name":"v2","assets":[
+        {"state":"uploaded","name":"Ruznegar-1.9.0.apk"},
+        {"state":"uploaded","name":"Ruznegar-Google-Setup-4.0.0-x64.exe","browser_download_url":"https://example.com/update.exe"},
+        {"state":"uploaded","name":"Ruznegar-Google-Setup-1.10.0-x64.exe","size":10,"browser_download_url":"https://github.com/shalol150/Ruznegar/releases/download/v2/Ruznegar-Google-Setup-1.10.0-x64.exe"},
+        {"state":"uploaded","name":"Ruznegar-Google-Setup-1.10.0-x64.exe.sig","size":64,"browser_download_url":"https://github.com/shalol150/Ruznegar/releases/download/v2/Ruznegar-Google-Setup-1.10.0-x64.exe.sig"},
+        {"state":"uploaded","name":"Ruznegar-Google-Setup-1.9.0-x64.exe","size":20,"browser_download_url":"https://github.com/shalol150/Ruznegar/releases/download/v2/Ruznegar-Google-Setup-1.9.0-x64.exe"}
+      ]}
+    ]
+    """))
+{
+    var update = GitHubUpdates.Select(releases.RootElement,true);
+    Check(update?.Version == new Version(1,10,0) && update.Signature != null &&
+        GitHubUpdates.Select(releases.RootElement,false) == null, "Update matches the right edition, host and numeric version");
+}
+if (args is ["--verify-update", var package])
+{
+    var digest = System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(package));
+    var signature = File.ReadAllBytes(package + ".sig");
+    var name = Path.GetFileName(package);
+    Check(GitHubUpdates.Verified(name,digest,signature), "Release signature is valid");
+    digest[0] ^= 1;
+    Check(!GitHubUpdates.Verified(name,digest,signature), "Modified update rejected");
+}
 var date = new DateTime(2026,12,18);
 Check(date.Jalali() == "27 Azar 1405" && date.Saturday().Day == 12, "Dual date and Saturday week start");
 Check(Dates.Parse("1405/09/27") == date && Dates.Parse("2026-12-18") == date &&

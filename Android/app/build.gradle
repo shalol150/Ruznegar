@@ -10,11 +10,26 @@ android {
         applicationId "com.ruznegar.planner"
         minSdk 26
         targetSdk 36
-        versionCode 3
-        versionName '1.1.0'
+        versionCode 4
+        versionName '1.2.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     buildFeatures { compose true; buildConfig true }
+    // The Play bundle never includes the sideload permission or installer.
+    def githubApk = providers.gradleProperty('githubApk').orNull == 'true'
+    sourceSets {
+        main.java.srcDir(githubApk ? 'src/github/java' : 'src/play/java')
+        if (githubApk) {
+            test.java.srcDir 'src/githubTest/java'
+            debug.manifest.srcFile 'src/github/AndroidManifest.xml'
+            release.manifest.srcFile 'src/github/AndroidManifest.xml'
+        }
+    }
+    if (githubApk) {
+        tasks.matching { it.name == 'bundleRelease' }.configureEach {
+            doFirst { throw new GradleException('Build Play bundles without -PgithubApk=true') }
+        }
+    }
     // Both in-app languages must work offline regardless of the device's locale.
     bundle { language { enableSplit = false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

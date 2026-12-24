@@ -5,10 +5,12 @@ Push-Location (Split-Path -Parent $PSScriptRoot)
 try{
     $sdk=if($env:ANDROID_HOME){$env:ANDROID_HOME}else{$env:ANDROID_SDK_ROOT}
     $bt=Join-Path $sdk 'build-tools\36.0.0'
-    $gradleArgs=@('--console=plain','--quiet','testDebugUnitTest','lintRelease','assembleRelease','bundleRelease')
+    $gradleArgs=@('--console=plain','--quiet')
     if($Offline){ $gradleArgs+='--offline' }
-    & .\gradlew.bat @gradleArgs
-    if ($LASTEXITCODE -ne 0){throw 'Build failed.'}
+    & .\gradlew.bat @gradleArgs bundleRelease
+    if ($LASTEXITCODE -ne 0){throw 'Play bundle build failed.'}
+    & .\gradlew.bat @gradleArgs '-PgithubApk=true' testDebugUnitTest lintRelease assembleRelease
+    if ($LASTEXITCODE -ne 0){throw 'GitHub APK build failed.'}
     $unsigned='app\build\outputs\apk\release\app-release-unsigned.apk'
     $bundle='app\build\outputs\bundle\release\app-release.aab'
     $metadata=Get-Content 'app\build\outputs\apk\release\output-metadata.json' -Raw | ConvertFrom-Json

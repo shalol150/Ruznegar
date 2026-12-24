@@ -47,7 +47,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "startup"; Description: "Start {#ProductTitle} in the system tray when I sign in"; GroupDescription: "Startup:"; Check: RegisterInstall
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#ProductKey}"; ValueData: """{app}\Ruznegar.exe"" --background"; Tasks: startup; Check: RegisterInstall
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#ProductKey}"; ValueData: """{app}\Ruznegar.exe"" --background"; Tasks: startup; Check: ConfigureStartup
 
 [Files]
 Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
@@ -58,12 +58,23 @@ Name: "{userdesktop}\{#ProductTitle}"; Filename: "{app}\Ruznegar.exe"; WorkingDi
 
 [Run]
 Filename: "{app}\Ruznegar.exe"; Description: "{cm:LaunchProgram,{#ProductTitle}}"; Flags: nowait postinstall skipifsilent; Check: RegisterInstall
+Filename: "{app}\Ruznegar.exe"; Flags: nowait runasoriginaluser; Check: RestartAfterUpdate
 
 [Code]
 // Extract to a staging directory without registering an installation or shortcuts.
 function RegisterInstall: Boolean;
 begin
   Result := ExpandConstant('{param:EXTRACTONLY|0}') <> '1';
+end;
+
+function RestartAfterUpdate: Boolean;
+begin
+  Result := RegisterInstall and WizardSilent and (ExpandConstant('{param:UPDATE|0}') = '1');
+end;
+
+function ConfigureStartup: Boolean;
+begin
+  Result := RegisterInstall and (not RestartAfterUpdate);
 end;
 
 procedure RemoveOwnStartup;
@@ -79,7 +90,7 @@ end;
 
 procedure CurStepChanged(Step: TSetupStep);
 begin
-  if (Step = ssPostInstall) and RegisterInstall and (not WizardIsTaskSelected('startup')) then
+  if (Step = ssPostInstall) and ConfigureStartup and (not WizardIsTaskSelected('startup')) then
     RemoveOwnStartup;
 end;
 

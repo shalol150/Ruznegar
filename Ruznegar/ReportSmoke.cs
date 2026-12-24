@@ -27,6 +27,19 @@ public sealed partial class MainWindow
             ((IInvokeProvider)new ButtonAutomationPeer(button).GetPattern(PatternInterface.Invoke)).Invoke();
             await Task.Delay(550);
         }
+        Settings(this, new RoutedEventArgs());
+        await Task.Delay(550);
+        var settings = CurrentDialog();
+        var update = Descendants(settings).OfType<Button>().Single(b => b.Content?.ToString() == "Check for updates");
+        check("update button in settings", update.IsEnabled);
+        if (Environment.GetCommandLineArgs().Contains("--check-github"))
+        {
+            await Press(update);
+            for (int i = 0; i < 100 && !update.IsEnabled; i++) await Task.Delay(250);
+            check("GitHub rejects downgrade", Descendants(settings).OfType<TextBlock>().Any(t=>t.Text=="You’re up to date."));
+        }
+        settings.Hide();
+        await Task.Delay(500);
         EditPlan(null, day.AddHours(9));
         await Task.Delay(500);
         var editor = CurrentDialog();

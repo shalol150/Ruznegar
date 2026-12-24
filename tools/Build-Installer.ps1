@@ -65,6 +65,12 @@ try {
     if ($LASTEXITCODE) { throw 'Inno Setup compilation failed.' }
     $version = (Get-Item (Join-Path $payload 'Ruznegar.exe')).VersionInfo.FileVersion -replace '\.\d+$',''
     $setup = Join-Path $root "Installer\$prefix-Setup-$version-x64.exe"
+    $updateKey = Join-Path $env:LOCALAPPDATA 'RuznegarSigning\Windows\updates-v1.dpapi'
+    if (Test-Path -LiteralPath $updateKey) {
+        & (Join-Path $PSScriptRoot 'Sign-Update.ps1') -Installer $setup
+    } else {
+        Write-Warning 'This local build cannot be distributed through in-app updates without the release signing key.'
+    }
     Get-FileHash -LiteralPath $setup -Algorithm SHA256
     Write-Host "Installer: $setup"
     Write-Host "Staging directory: $stage"

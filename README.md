@@ -13,14 +13,19 @@ A Persian and Gregorian planner for Windows and Android. Start with a local cale
 
 | Platform | Version | Download |
 | --- | --- | --- |
-| Windows 10 (2004+) and 11, x64 | 1.6.0 | [Windows installer · EXE](https://github.com/shalol150/Ruznegar/releases/download/v1.6.0/Ruznegar-Google-Setup-1.6.0-x64.exe) |
-| Android 8.0 and later | 1.1.0 | [Android app · APK](https://github.com/shalol150/Ruznegar/releases/download/v1.6.0/Ruznegar-1.1.0.apk) |
+| Windows 10 (2004+) and 11, x64 | 1.7.0 | [Windows installer · EXE](https://github.com/shalol150/Ruznegar/releases/download/v1.7.0/Ruznegar-Google-Setup-1.7.0-x64.exe) |
+| Android 8.0 and later | 1.2.0 | [Android app · APK](https://github.com/shalol150/Ruznegar/releases/download/v1.7.0/Ruznegar-1.2.0.apk) |
 
-[SHA-256 checksums for both downloads](https://github.com/shalol150/Ruznegar/releases/download/v1.6.0/SHA256SUMS.txt)
+[SHA-256 checksums](https://github.com/shalol150/Ruznegar/releases/download/v1.7.0/SHA256SUMS.txt) · [Windows update signature](https://github.com/shalol150/Ruznegar/releases/download/v1.7.0/Ruznegar-Google-Setup-1.7.0-x64.exe.sig)
 
-**Windows** — Quit Ruznegar Cloud from the tray. Run the new installer and keep the existing installation folder. The Windows installer is unsigned. Check the SHA-256 before opening it.
+## Updating Ruznegar
 
-**Android** — Open the signed APK and choose **Update** over the previous GitHub release. If Android reports a signature conflict, stop and check the installed edition. Uninstalling deletes local guest data.
+Install this release once over your previous GitHub version. On Windows, exit Ruznegar Cloud from the tray and use the same installation directory. On Android, open the APK and choose **Update**. Keep the existing app installed to preserve local plans.
+
+For future releases, open **Settings → App updates → Check for updates**. The check runs only when you request it. It skips drafts and prereleases and compares each platform's version separately.
+
+- **Windows** — Choose **Update and restart** to download the installer. Ruznegar verifies the file hash and a detached release signature before launching setup. Windows may show a publisher warning because the installer has no Authenticode certificate.
+- **Android** — Choose **Update**, allow installation from Ruznegar if Android requests it, and confirm the system prompt. The app checks the package, version code, SHA-256 and signing certificate. The separate Play bundle uses Google Play for updates.
 
 ## Consecutive days
 
@@ -45,6 +50,16 @@ Open [Android](Android/) in Android Studio with SDK 36 and JDK 17. From that fol
 <p><img src="docs/tasks.png" width="235" alt="Daily tasks in English"> <img src="docs/report.png" width="235" alt="Monthly report in Persian"> <img src="docs/settings.png" width="235" alt="Language and calendar settings"></p>
 
 ## Local development and sync
+
+### Publishing an update
+
+Keep versions in the form `major.minor.patch`. Raise the Android version code as well. For the GitHub APK run `Android/tools/Release.ps1` on the signing machine. The script builds the Play AAB separately, then builds the APK using `-PgithubApk=true`. The Play build omits the APK installer and its permission.
+
+For Windows, run `tools/Build-Installer.ps1 -GoogleEdition` with PowerShell 7. The release machine also creates a detached ECDSA signature using its protected local key. Publish the installer and its matching `.exe.sig` together. The public verification key is pinned in `Ruznegar/Core/GitHubUpdates.cs`. Never publish a private key. A fork needs its own repository, keys and pinned verifier.
+
+Attach the platform files to a stable GitHub release using the same naming pattern as the table above. GitHub supplies a SHA-256 digest for each uploaded asset. Publish `SHA256SUMS.txt` for manual verification. A release for a single platform leaves the other platform on its previous version.
+
+### Cloud configuration
 
 Offline builds need no Google credentials. For your own cloud build, use your own Google Cloud project. Enable the Drive API, configure OAuth and register the desktop client and Android package/signing certificate in the same project. Use your own desktop configuration locally as `google-desktop.json` and change the project ID check in `tools/Build-Cloud.ps1` for your fork. Never commit credentials, private signing keys, personal calendars or build outputs.
 

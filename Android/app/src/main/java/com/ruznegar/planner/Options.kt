@@ -95,7 +95,7 @@ import java.time.*
             },color=subtle,fontSize=13.sp)
             OutlinedButton(onClick={app.exactSettings()}){Text(if(!exact)lang.allowAlarms else lang.notificationSettings)}
         }
-        Text(lang.version+BuildConfig.VERSION_NAME.digits(lang),color=subtle,fontSize=12.sp)
+        AppUpdates(app)
     }
     if(signingOut) AlertDialog(onDismissRequest={signingOut=false},title={Text(lang.signOutTitle)},
         text={Text(lang.signOutInfo)},

@@ -146,7 +146,11 @@ public sealed partial class MainWindow
         }
         theme.SelectionChanged += (_, _) => RefreshChoices();
         RefreshChoices();
-        if (await Dialog("Appearance", panel).ShowAsync() != ContentDialogResult.Primary)
+        var dialog = Dialog("Settings", panel);
+        AddUpdates(panel, dialog);
+        var answer = await dialog.ShowAsync();
+        if (exiting) return;
+        if (answer != ContentDialogResult.Primary)
         {
             PaintBackground(options.BackgroundPreset, options.Wallpaper);
             return;
