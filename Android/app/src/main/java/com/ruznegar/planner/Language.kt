@@ -10,8 +10,7 @@ enum class Language(val code:String) {
     val language get() = pick("Language", "زبان")
     val days = if(rtl) listOf("شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه")
         else listOf("Saturday","Sunday","Monday","Tuesday","Wednesday","Thursday","Friday")
-    val months = if(rtl) listOf("فروردین","اردیبهشت","خرداد","تیر","مرداد","شهریور","مهر","آبان","آذر","دی","بهمن","اسفند")
-        else listOf("Farvardin","Ordibehesht","Khordad","Tir","Mordad","Shahrivar","Mehr","Aban","Azar","Dey","Bahman","Esfand")
+    val months = listOf("فروردین","اردیبهشت","خرداد","تیر","مرداد","شهریور","مهر","آبان","آذر","دی","بهمن","اسفند")
     val tags = linkedMapOf("Work" to "کاری","Creative" to "خلاقیت","Personal" to "شخصی",
         "Wellness" to "سلامتی","Family" to "خانواده","Cultural" to "فرهنگی").mapValues{(en,fa)->pick(en,fa)}
     val canceled get() = pick("Connection canceled", "اتصال لغو شد")

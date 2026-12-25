@@ -45,6 +45,9 @@ class MainActivity: ComponentActivity() {
         TodayWidget.update(this)
         recreate()
     }
+    var dayOrders by mutableStateOf<Map<String,List<String>>>(emptyMap())
+        private set
+    var copied by mutableStateOf<List<Plan>>(emptyList())
     var plans by mutableStateOf<List<Plan>>(emptyList())
     var style by mutableStateOf(ThemeChoice())
     var email by mutableStateOf("")
@@ -66,7 +69,11 @@ class MainActivity: ComponentActivity() {
         plans=store.plans()
         style=store.settings()
         email=store.email
-        photo=store.rows().firstOrNull{it.id=="settings"}?.photo
+        val journal=store.rows()
+        dayOrders=journal.filter { it.id.startsWith("cover/") && it.body!=null }.associate {
+            it.id.removePrefix("cover/") to org.json.JSONObject(it.body!!).optString("TaskOrder").split(',').filter(String::isNotEmpty)
+        }
+        photo=journal.firstOrNull{it.id=="settings"}?.photo
             ?.takeIf{it.matches(Regex("[a-f0-9]{32}[.](jpg|jpeg|png|bmp|webp)",RegexOption.IGNORE_CASE))}
             ?.let{java.io.File(java.io.File(filesDir,store.account),it)}?.takeIf{it.isFile}
         Alarms.reset(this)
@@ -82,13 +89,26 @@ class MainActivity: ComponentActivity() {
         editor=null
         adding=false
         changed()
-        if(!remove && items.any{it.alerts!=0} && android.os.Build.VERSION.SDK_INT>=33 &&
+        if(!remove && items.any{!it.untimed && it.alerts!=0} && android.os.Build.VERSION.SDK_INT>=33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+    fun moveTask(day:LocalDate,p:Plan,delta:Int) {
+        val items=plans.at(day,dayOrders[day.toString()].orEmpty()).map { it.id }.toMutableList()
+        val from=items.indexOf(p.id)
+        if(from<0 || from+delta !in items.indices)return
+        items.add(from+delta,items.removeAt(from))
+        store.reorder(day,items)
+        changed()
+    }
+    fun deleteDay(day:LocalDate,ids:Set<String>){
+        store.deleteDay(day,ids)
+        changed()
     }
     fun toggle(p:Plan) { store.save(listOf(p.toggle(active))); changed() }
     fun theme(value:ThemeChoice){store.theme(value);changed()}
     fun switchProfile(){
+        copied=emptyList()
         editor=null;adding=false;page=0;active=LocalDate.now();reload()
     }
     fun exactSettings(){
@@ -166,7 +186,8 @@ val accent:Color @Composable get()=MaterialTheme.colorScheme.primary
         .padding(padding.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)
 }
 @Composable fun Headline(text:String,modifier:Modifier=Modifier) {
-    Text(text,modifier,fontWeight=FontWeight.Bold,color=ink,fontSize=20.sp)
+    Text(text,modifier,fontWeight=FontWeight.Bold,color=ink,fontSize=20.sp,
+        fontFamily=if(text.any { it in '\u0600'..'\u06ff' }) PersianFont else null)
 }
 @Composable fun Pill(label:String,selected:Boolean,onClick:()->Unit){
     Box(Modifier.clip(CircleShape).background(if(selected)accent else ink.copy(.06f))

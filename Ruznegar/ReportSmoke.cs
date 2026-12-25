@@ -65,6 +65,16 @@ public sealed partial class MainWindow
         gap.Text = "240";
         await Task.Delay(200);
         check("cross-midnight blocked", !editor.IsPrimaryButtonEnabled);
+        var untimed = Fields<CheckBox>().Single(b => b.Content?.ToString() == "No time");
+        untimed.IsChecked = true;
+        var names = Fields<CheckBox>().Single(b => b.Content?.ToString() == "Custom suffixes");
+        names.IsChecked = true;
+        await Task.Delay(250);
+        check("suffix count enforced", !editor.IsPrimaryButtonEnabled);
+        Fields<TextBox>().Single(t => t.PlaceholderText == "A, B, C").Text = "A،B,C,D,E,F";
+        await Task.Delay(250);
+        check("custom anytime batch", editor.IsPrimaryButtonEnabled && Fields<TextBlock>().Any(t => t.Text.Contains("EditF")));
+        names.IsChecked = untimed.IsChecked = false;
         gap.Text = "45";
         await Task.Delay(150);
         Fields<ComboBox>().Single(t => t.Header?.ToString() == "Schedule").SelectedIndex = 1;
@@ -105,7 +115,38 @@ public sealed partial class MainWindow
         await Task.Delay(250);
         check("CSV export choice", report.PrimaryButtonText == "Save CSV");
         report.Hide();
+        await Task.Delay(550);
+        await Press(CopyPlans);
+        await Press(Descendants(CurrentDialog()).OfType<Button>().Single(b => b.Name == "PrimaryButton"));
+        check("copy day button", copiedPlans.Length == 6 && PastePlans.IsEnabled);
+        vm.Selected = day.AddDays(1);
+        await Press(PastePlans);
+        var paste = CurrentDialog();
+        Descendants(paste).OfType<Microsoft.UI.Xaml.Controls.CalendarView>().First().SelectedDates.Add(day.AddDays(2));
+        await Press(Descendants(paste).OfType<Button>().Single(b => b.Name == "PrimaryButton"));
+        check("paste into two days", vm.For(day.AddDays(1)).Length == 6 && vm.For(day.AddDays(2)).Length == 6 &&
+            vm.Plans.SelectMany(p=>p.Completed).Count()==1);
+#if GOOGLE_EDITION
+        check("copies keep unique cloud IDs", vm.Plans.Select(p=>p.CloudId).Distinct().Count()==18);
+#endif
         await Task.Delay(450);
+        var selectedDay = vm.Selected;
+        var before = vm.For(selectedDay);
+        await Press(Descendants(PlanList).OfType<Button>().First(b =>
+            Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(b) == "Move down"));
+        check("move task down", vm.For(selectedDay)[1] == before[0]);
+        await Press(DeletePlans);
+        var removal = CurrentDialog();
+        check("delete starts unselected", !removal.IsPrimaryButtonEnabled);
+        var selectAll = Descendants(removal).OfType<CheckBox>().First(b => b.Content?.ToString()=="Select all");
+        ((IToggleProvider)new CheckBoxAutomationPeer(selectAll).GetPattern(PatternInterface.Toggle)).Toggle();
+        await Task.Delay(300);
+        check("delete all selection", removal.PrimaryButtonText=="Delete (6)");
+        await Press(Descendants(removal).OfType<Button>().Single(b=>b.Name=="PrimaryButton"));
+        var confirmation = CurrentDialog();
+        check("delete requires confirmation", vm.For(selectedDay).Length==6 && confirmation.PrimaryButtonText=="Delete");
+        await Press(Descendants(confirmation).OfType<Button>().Single(b=>b.Name=="PrimaryButton"));
+        check("only selected day removed", vm.For(selectedDay).Length==0 && vm.For(day).Length==6);
         var samples = new List<Plan>();
         for (int i = 0; i < 10; i++)
         {

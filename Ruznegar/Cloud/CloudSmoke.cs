@@ -116,6 +116,17 @@ public sealed partial class MainWindow
         check("batch sync preserves independent completion and totals",
             right.Plans.Single(p => p.Title == "Edit 3").Done(today) &&
             new MonthReport(right.Plans, today, true).Groups.Contains(new WorkGroup("Edit", 1, 6)));
+        var recurring = new Plan { Title="Weekly", Weekly=true, Start=today.AddHours(20) };
+        left.Put(recurring);
+        left.Reorder(today, recurring, left.For(today).First());
+        await SyncA();
+        await SyncB();
+        check("day order sync", right.For(today).First().Title=="Weekly");
+        right.DeleteDay(today, right.For(today).Take(2));
+        await SyncB();
+        await SyncA();
+        check("only this occurrence removed after sync", !recurring.On(today) && recurring.On(today.AddDays(7))
+            && left.For(today).Length==6);
         try { CloudDrive.PhotoPath(b, @"..\secret.png"); check("path validation", false); }
         catch (InvalidDataException) { check("path validation", true); }
         var guest = new Plan { Start = today, Title = "Guest " + Guid.NewGuid() };

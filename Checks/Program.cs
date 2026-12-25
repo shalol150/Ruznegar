@@ -37,7 +37,7 @@ if (args is ["--verify-update", var package])
     Check(!GitHubUpdates.Verified(name,digest,signature), "Modified update rejected");
 }
 var date = new DateTime(2026,12,18);
-Check(date.Jalali() == "27 Azar 1405" && date.Saturday().Day == 12, "Dual date and Saturday week start");
+Check(date.Jalali() == "27 آذر 1405" && date.Saturday().Day == 12, "Dual date and Saturday week start");
 Check(Dates.Parse("1405/09/27") == date && Dates.Parse("2026-12-18") == date &&
     Dates.Parse("1405/13/33") == null, "Search both calendars and reject invalid dates");
 Check(Dates.Parse("1404/01/01") == new DateTime(2025,3,21) && Dates.Parse("1403/12/30") != null, "Nowruz after leap Esfand");
@@ -232,6 +232,61 @@ using (var vm = new PlannerViewModel(file))
     Check(literal.Html(true).Contains("&lt;img&gt;") && literal.Csv(true).Contains("\"'=1+2\""),
         "Literal report text in HTML and CSV");
 }
+var privateDb = file + ".test";
+var firstDay = MonthReport.FirstDay(1405, 3, true).AddDays(13);
+using (var vm = new PlannerViewModel(privateDb))
+{
+    var extra = firstDay.AddDays(-1);
+    vm.ChangeSettings(new Preferences { HolidayColor = 3, ExtraHolidays = extra.Global("yyyy-MM-dd") });
+    Check(firstDay.Holiday(vm.Options).Contains("غدیر") && firstDay.Holiday(vm.Options).Contains("خمینی")
+        && extra.Holiday(vm.Options).Contains("اعلام") &&
+        MonthReport.FirstDay(1406, 2, true).AddDays(26).Holiday(vm.Options) == "عید قربان", "Iranian holidays and closures");
+    vm.AddBatch(new Plan { Title = "Edit_", Start = firstDay, Untimed = true, Remind = true },
+        new TimeSpan[3], 2, ["A","B","ج"]);
+    var originals = vm.For(firstDay);
+    Check(originals.Select(p => p.Title).SequenceEqual(new[]{"Edit_A","Edit_B","Edit_ج"}) &&
+        !vm.Due(firstDay).Any() && originals.All(p => p.Time == ""), "Custom names, no midnight reminders");
+    vm.Toggle(originals[0], firstDay);
+    vm.Paste(originals, [firstDay.AddDays(2),firstDay.AddDays(3)]);
+    Check(vm.Plans.Select(p => p.Id).Distinct().Count() == 12 &&
+        vm.For(firstDay.AddDays(2)).All(p => !p.Weekly && p.Completed.Count == 0),
+        "Paste many days without sharing completion");
+    vm.Put(new Plan { Title="Midnight", Start=firstDay, Remind=true });
+    Check(vm.Due(firstDay).Single().Time=="00:00", "Midnight remains a real time");
+}
+using (var vm = new PlannerViewModel(privateDb))
+{
+    Check(vm.Options.HolidayColor==3 && vm.Plans.Count(p=>p.Untimed)==12 &&
+        new MonthReport(vm.Plans,firstDay,true).Groups.First()==new WorkGroup("Edit_",1,12),
+        "Stored holidays, optional times and custom report group");
+}
+using (var vm = new PlannerViewModel(privateDb))
+{
+    var weekly = new Plan { Title="Weekly", Start=firstDay, Weekly=true, Remind=true };
+    vm.Put(weekly);
+    vm.Toggle(weekly, firstDay);
+    var first = vm.For(firstDay)[0];
+    vm.Reorder(firstDay, weekly, first);
+    vm.SetCover(new Cover { Date=firstDay, Caption="Keep" });
+    Check(vm.For(firstDay)[0]==weekly && weekly.Done(firstDay) && weekly.Start==firstDay,
+        "Manual order survives cover updates without changing time or completion");
+}
+using (var vm = new PlannerViewModel(privateDb))
+{
+    var list = vm.For(firstDay);
+    Check(list[0].Title=="Weekly" && vm.For(firstDay.AddDays(1))[0].Title=="Edit_A", "Independent order survives restart");
+    vm.DeleteDay(firstDay, list.Take(2));
+    Check(vm.For(firstDay).Length==3 && vm.Photo(firstDay)?.Caption=="Keep", "Delete selection keeps other tasks and cover");
+}
+using (var vm = new PlannerViewModel(privateDb))
+{
+    var weekly = vm.Plans.Single(p => p.Weekly);
+    Check(!weekly.On(firstDay) && !weekly.Done(firstDay) && weekly.Next(firstDay)==firstDay.AddDays(7)
+        && vm.Due(firstDay.AddDays(7)).Single()==weekly, "Skipped occurrence persists and future reminders continue");
+    vm.DeleteDay(firstDay,vm.For(firstDay));
+    Check(vm.For(firstDay).Length==0 && vm.For(firstDay.AddDays(1)).Length==3, "Delete all scoped to one day");
+}
 Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+File.Delete(privateDb);
 File.Delete(file);
 Console.WriteLine("PASS  180 calendar grids");

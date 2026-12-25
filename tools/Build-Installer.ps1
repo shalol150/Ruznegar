@@ -32,11 +32,11 @@ try {
     if ($LASTEXITCODE) { throw 'Publishing Ruznegar failed.' }
 
     foreach ($name in 'Ruznegar.exe','Ruznegar.dll','Ruznegar.pri','App.xbf','MainWindow.xbf',
-        'Assets\Ruznegar.ico','Assets\Ruznegar.png','coreclr.dll','Microsoft.UI.Xaml.dll','e_sqlite3.dll') {
+        'Assets\Vazirmatn-Bold.ttf','Assets\Vazirmatn-OFL.txt','Assets\Ruznegar.ico','Assets\Ruznegar.png','coreclr.dll','Microsoft.UI.Xaml.dll','e_sqlite3.dll') {
         if (!(Test-Path -LiteralPath (Join-Path $payload $name))) { throw "Missing $name" }
     }
     $unexpected = Get-ChildItem -LiteralPath $payload -Recurse -File | Where-Object {
-        $_.Extension -notin '.dll','.exe','.html','.ico','.json','.mui','.png','.pri','.winmd','.xbf' -or
+        ($_.Name -notin 'Vazirmatn-Bold.ttf','Vazirmatn-OFL.txt' -and $_.Extension -notin '.dll','.exe','.html','.ico','.json','.mui','.png','.pri','.winmd','.xbf') -or
         ($_.Extension -eq '.png' -and $_.Name -notin 'WindowsAppRuntime.png','Ruznegar.png','NoiseAsset_256x256_PNG.png')
     }
     if ($unexpected) { throw "Review unexpected publish files before distribution: $($unexpected.FullName)" }

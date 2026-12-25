@@ -24,11 +24,11 @@ class TodayWidget:AppWidgetProvider(){
             val store=Store.get(context)
             val lang=Store.language(context)
             val day=LocalDate.now()
-            val list=store.plans().at(day)
+            val list=store.plans().at(day,store.order(day))
             val count=list.count{day in it.done}
-            val label=lang.pick("Today  ·  ${day.label(store.settings().iranian,lang)}     $count/${list.size}","امروز  ·  ${day.label(store.settings().iranian,lang)}     ${count.digits(lang)}/${list.size.digits(lang)}")
-            val lines=list.sortedBy{day in it.done}.take(4).joinToString("\n"){
-                (if(day in it.done)"✓" else "○")+"   "+it.time.digits(lang)+"   "+it.title.take(30)
+            val label=lang.pick("Today  ·  ${day.displayDate(store.settings().iranian,lang)}     $count/${list.size}","امروز  ·  ${day.displayDate(store.settings().iranian,lang)}     ${count.digits(lang)}/${list.size.digits(lang)}")
+            val lines=list.take(4).joinToString("\n"){
+                (if(day in it.done)"✓" else "○")+(if(it.untimed) "" else "   "+it.time.digits(lang))+"   "+it.title.take(30)
             }.ifEmpty{lang.noTasks}
             val views=RemoteViews(context.packageName,if(lang.rtl)R.layout.today_widget_fa else R.layout.today_widget)
             views.setTextViewText(R.id.widgetTitle,label)
@@ -47,7 +47,7 @@ object Alarms {
             val diff=now.toLocalDate().toEpochDay()-day.toEpochDay()
             day=day.plusWeeks(diff/7)
         }
-        while(day.atTime(plan.start.toLocalTime())<=now || day in plan.done){
+        while(day.atTime(plan.start.toLocalTime())<=now || day in plan.done || day in plan.skipped){
             if(!plan.weekly)return null
             day=day.plusWeeks(1)
         }
@@ -58,7 +58,7 @@ object Alarms {
         val manager=ctx.getSystemService(AlarmManager::class.java)
         val store=Store.get(ctx)
         val now=LocalDateTime.now()
-        val due=store.plans().asSequence().filter{it.alerts!=0}.mapNotNull{next(it,now)}.minOrNull()
+        val due=store.plans().asSequence().filter{!it.untimed && it.alerts!=0}.mapNotNull{next(it,now)}.minOrNull()
         val intent=Intent(ctx,ReminderReceiver::class.java).setAction(DUE)
             .putExtra("time",due?.toString()).putExtra("profile",store.account)
         val action=PendingIntent.getBroadcast(ctx,21,intent,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -83,7 +83,7 @@ object Alarms {
         for(day in listOf(time.toLocalDate(),now.toLocalDate()).distinct()) {
             for(p in store.plans().at(day)){
                 val occurrence=day.atTime(p.start.toLocalTime())
-                if(p.alerts==0 || day in p.done || occurrence<time || occurrence>now.plusSeconds(1))continue
+                if(p.untimed || p.alerts==0 || day in p.done || occurrence<time || occurrence>now.plusSeconds(1))continue
                 val heads=p.alerts and 2!=0
                 val sound=p.alerts and 4!=0
                 val id="reminder-$heads-$sound"

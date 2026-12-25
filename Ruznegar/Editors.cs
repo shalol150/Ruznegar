@@ -54,9 +54,9 @@ public sealed partial class MainWindow
     void NewPlan(object sender, RoutedEventArgs args) => EditPlan(null,
         vm.Selected.AddHours(vm.Selected == today ? Math.Min(23, DateTime.Now.Hour + 1) : 9));
 
-    async void EditPlan(Plan? current, DateTime when)
+    async void EditPlan(Plan? current, DateTime when, bool untimed = false)
     {
-        var draft = current?.Copy() ?? new Plan { Start = when };
+        var draft = current?.Copy() ?? new Plan { Start = when, Untimed = untimed };
         var panel = new StackPanel { Spacing = 12, Width = 416 };
         if (current?.Weekly == true) panel.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap,
             Text = "Changes apply to the whole routine. The date below is its first occurrence.", Foreground = Gold });
@@ -70,9 +70,13 @@ public sealed partial class MainWindow
         schedule.Children.Add(date);
         schedule.Children.Add(time);
         panel.Children.Add(schedule);
-        var jalali = Label(draft.Start.Jalali(), 13, Accent, true);
-        date.DateChanged += (_, _) => jalali.Text = date.Date?.Date.Jalali() ?? "Choose a date";
+        var jalali = Label(PersianText(draft.Start.Jalali()), 13, Accent, true);
+        date.DateChanged += (_, _) => jalali.Text = date.Date is { } selected ? PersianText(selected.Date.Jalali()) : "Choose a date";
+        jalali.FontFamily = PersianFont;
         panel.Children.Add(jalali);
+        var noTime = new CheckBox { Content = "No time", IsChecked = draft.Untimed };
+        panel.Children.Add(noTime);
+        string[]? suffixes = null;
         var weekly = new CheckBox { Content = "Repeat weekly", IsChecked = draft.Weekly };
         var daily = new CheckBox { Content = "Repeat for consecutive days" };
         var dayCount = new TextBox { Header = "Number of days", Text = "7", MaxLength = 3, Width = 128 };
@@ -100,7 +104,7 @@ public sealed partial class MainWindow
                 else if (date.Date is { } start)
                 {
                     var last = start.Date.AddDays(days - 1);
-                    range.Text = $"Last day: {last:MMM d, yyyy}\n{last.Jalali()}";
+                    range.Text = $"Last day: {last:MMM d, yyyy}\n{PersianText(last.Jalali())}";
                 }
                 else range.Text = "Choose a start date.";
             }
@@ -132,7 +136,7 @@ public sealed partial class MainWindow
             daily.Unchecked += (_, _) => RefreshDays();
             dayCount.TextChanged += (_, _) => Validate();
             RefreshDays();
-            batch = BatchOptions(panel, title, time, Validate);
+            batch = BatchOptions(panel, title, time, noTime, names => suffixes = names, Validate);
         }
         var fields = Row(12);
         var tag = new ComboBox { Header = "Category", ItemsSource = new[] { "Work", "Creative", "Personal",
@@ -193,6 +197,10 @@ public sealed partial class MainWindow
             choice.Click += (_, _) => RefreshAlerts();
         RefreshAlerts();
         panel.Children.Add(alerts);
+        void UpdateTime() => time.Visibility = alerts.Visibility = Show(noTime.IsChecked != true);
+        noTime.Checked += (_, _) => UpdateTime();
+        noTime.Unchecked += (_, _) => UpdateTime();
+        UpdateTime();
         var appLine = Row(6);
         var file = Label(draft.Application == "" ? "No app selected" : Path.GetFileName(draft.Application), 13, Muted);
         file.Width = 170;
@@ -219,16 +227,17 @@ public sealed partial class MainWindow
         }
         if (result != ContentDialogResult.Primary) return;
         draft.Title = title.Text;
-        draft.Start = date.Date!.Value.Date + time.Time;
+        draft.Untimed = noTime.IsChecked == true;
+        draft.Start = date.Date!.Value.Date + (draft.Untimed ? TimeSpan.Zero : time.Time);
         draft.Tag = tag.SelectedItem?.ToString() ?? draft.Tag;
         draft.Weekly = weekly.IsChecked == true;
         draft.Deadline = deadline.IsChecked == true;
         draft.Project = project.Text.Trim();
-        draft.Channels = Selection();
+        draft.Channels = draft.Untimed ? ReminderChannels.None : Selection();
         draft.Remind = draft.Channels != ReminderChannels.None;
         var target = draft.Weekly && current != null ? when.Date + (draft.Start.Date - current.Start.Date) : draft.Start.Date;
         var times = batch();
-        if (times != null || daily.IsChecked == true) vm.AddBatch(draft, times, Days());
+        if (times != null || daily.IsChecked == true) vm.AddBatch(draft, times, Days(), suffixes);
         else vm.Put(draft);
         vm.Selected = target;
     }
@@ -274,7 +283,7 @@ public sealed partial class MainWindow
         row.Children.Add(caption);
         row.Children.Add(icon);
         panel.Children.Add(row);
-        panel.Children.Add(Label(day.Jalali() + "   ·   " + day.Global(), 13, Muted));
+        panel.Children.Add(Label(PersianText(day.Jalali()) + "   ·   " + day.Global(), 13, Muted));
         var dialog = Dialog("Customize date", panel);
         if (old != null) dialog.SecondaryButtonText = "Reset date";
         var result = await dialog.ShowAsync();

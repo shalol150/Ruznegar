@@ -13,10 +13,10 @@ A Persian and Gregorian planner for Windows and Android. Start with a local cale
 
 | Platform | Version | Download |
 | --- | --- | --- |
-| Windows 10 (2004+) and 11, x64 | 1.7.0 | [Windows installer · EXE](https://github.com/shalol150/Ruznegar/releases/download/v1.7.0/Ruznegar-Google-Setup-1.7.0-x64.exe) |
-| Android 8.0 and later | 1.2.0 | [Android app · APK](https://github.com/shalol150/Ruznegar/releases/download/v1.7.0/Ruznegar-1.2.0.apk) |
+| Windows 10 (2004+) and 11, x64 | 1.8.1 | [Windows installer · EXE](https://github.com/shalol150/Ruznegar/releases/download/v1.8.1/Ruznegar-Google-Setup-1.8.1-x64.exe) |
+| Android 8.0 and later | 1.3.1 | [Android app · APK](https://github.com/shalol150/Ruznegar/releases/download/v1.8.1/Ruznegar-1.3.1.apk) |
 
-[SHA-256 checksums](https://github.com/shalol150/Ruznegar/releases/download/v1.7.0/SHA256SUMS.txt) · [Windows update signature](https://github.com/shalol150/Ruznegar/releases/download/v1.7.0/Ruznegar-Google-Setup-1.7.0-x64.exe.sig)
+[SHA-256 checksums](https://github.com/shalol150/Ruznegar/releases/download/v1.8.1/SHA256SUMS.txt) · [Windows update signature](https://github.com/shalol150/Ruznegar/releases/download/v1.8.1/Ruznegar-Google-Setup-1.8.1-x64.exe.sig)
 
 ## Updating Ruznegar
 
@@ -27,9 +27,17 @@ For future releases, open **Settings → App updates → Check for updates**. Th
 - **Windows** — Choose **Update and restart** to download the installer. Ruznegar verifies the file hash and a detached release signature before launching setup. Windows may show a publisher warning because the installer has no Authenticode certificate.
 - **Android** — Choose **Update**, allow installation from Ruznegar if Android requests it, and confirm the system prompt. The app checks the package, version code, SHA-256 and signing certificate. The separate Play bundle uses Google Play for updates.
 
+## Daily tasks
+
+- Choose **No time** for a task, batch or repeat without a clock or reminder. Midnight remains a valid scheduled time.
+- Use the arrows beside a task to move it up or down for that date only. Windows also supports dragging a task onto another card in the daily list. Reordering keeps times and reminders unchanged.
+- Select tasks with **Copy** and paste independent, unchecked copies on one or more dates. Use the trash icon to select specific tasks or all tasks for deletion. Confirming this action skips only that date for weekly tasks.
+- With **Custom suffixes**, enter one suffix per task, separated by commas or new lines. For example, `Edit_` with `A, B, C` creates `Edit_A`, `Edit_B` and `Edit_C`.
+- Iranian month names use Vazirmatn. Fixed holidays and Fridays repeat annually. The bundled calendar includes lunar holidays for 1404–1406. Select a date and open **Settings** to mark a special closure or choose a holiday color.
+
 ## Consecutive days
 
-Choose a start date and time when adding a task, enable **Repeat for consecutive days**, and enter the number of days including the first day. A three-day plan starting on Monday ends on Wednesday. Each day has its own checkmark, reminders, and editable task. Use **Create a batch** as well to repeat several time slots each day. The limit is 366 days and 1,000 tasks per save.
+Choose a start date and optionally a time when adding a task, enable **Repeat for consecutive days**, and enter the number of days including the first day. A three-day plan starting on Monday ends on Wednesday. Each day has its own checkmark, reminders, and editable task. Use **Create a batch** as well to repeat several time slots each day. The limit is 366 days and 1,000 tasks per save.
 
 ![Ruznegar planner](docs/feature.jpg)
 
@@ -81,7 +89,7 @@ The panel follows the calendar's appearance and always shows today's tasks, incl
 
 ## Planning
 
-Select **Add plan → Create a batch**, enter a base title and set the date and first time. Choose **Interval** for equal gaps in minutes, or **Custom times** for separate 24-hour times. Each numbered plan can be completed and edited independently. If you choose **Repeat weekly**, each new plan repeats on its own.
+Select **Add plan → Create a batch**, enter a base title and set the date and optional first time. Choose **Interval** for equal gaps in minutes, or **Custom times** for separate 24-hour times. Each numbered plan can be completed and edited independently. If you choose **Repeat weekly**, each new plan repeats on its own.
 
 Open **Dashboard → Monthly report** to choose an Iranian or Gregorian month and year. The report counts checkmarks on the scheduled dates, including each weekly occurrence. Titles with trailing numbers share a group. Turn **Include individual tasks** off for just the summary. Save a PDF using the Windows WebView2 runtime, a UTF-8 CSV for spreadsheets, or a standalone HTML file. Exports are local and include only the current calendar.
 
@@ -90,7 +98,7 @@ The calendar starts empty. On upgrade, Ruznegar removes records marked as exampl
 The dark and light themes use translucent panels, soft lighting and Windows acrylic blur. If blur is unavailable, the panels use a solid tint.
 
 - Select a date, then **Add plan**. Choose a category, schedule a time, enter a project name, or mark the plan as a deadline. Click a plan title to edit it. Use its circle to mark it complete.
-- **Repeat weekly** repeats on the same weekday starting from the plan date. Completing a routine applies to one date. Editing, deleting or moving a routine affects the entire series, including past dates.
+- **Repeat weekly** repeats on the same weekday starting from the plan date. Completing a routine applies to one date. Editing a routine, deleting it in the editor or dragging it to a different date affects its whole series. The daily trash button only removes the selected occurrence.
 - Drag a plan from the right panel onto a date to keep its time. In Week or Day view, drop a plan on another hour to keep its minutes and change its hour. Use the edit dialog to choose an exact minute.
 - **Choose application** attaches a Windows executable. Click its play button in the right panel when ready. Launching is always manual.
 - **Dashboard** shows this Saturday–Friday week's completed occurrences, today's plans, open deadlines and project totals. Each weekly series counts once toward project progress, based on its next occurrence including today.

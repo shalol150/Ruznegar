@@ -6,14 +6,14 @@ namespace Ruznegar;
 public sealed partial class MainWindow
 {
     // One schedule feeds both the live preview and the final Save operation.
-    Func<TimeSpan[]?> BatchOptions(StackPanel panel, TextBox title, TimePicker first, Action changed)
+    Func<TimeSpan[]?> BatchOptions(StackPanel panel, TextBox title, TimePicker first, CheckBox noTime, Action<string[]?> names, Action changed)
     {
         var container = new StackPanel { Spacing = 8, Background = Tile, CornerRadius = new(15),
             Padding = new(12, 6, 12, 7) };
         var header = new Grid();
         Columns(header, -1, 0);
         var toggle = Place(header, new CheckBox { Content = "Create a batch" });
-        Place(header, Label("Numbered plans", 12, Muted), 1);
+        Place(header, Label("2–99 plans", 12, Muted), 1);
         container.Children.Add(header);
         var options = new StackPanel { Spacing = 9, Visibility = Visibility.Collapsed };
         container.Children.Add(options);
@@ -34,6 +34,11 @@ public sealed partial class MainWindow
         var scroll = new ScrollViewer { Content = inputs, MaxHeight = 165, Padding = new(0, 0, 8, 0),
             HorizontalScrollMode = ScrollMode.Disabled };
         options.Children.Add(scroll);
+        var customNames = new CheckBox { Content = "Custom suffixes" };
+        var suffixes = new TextBox { Header = "One suffix per plan, separated by commas or new lines",
+            PlaceholderText = "A, B, C", AcceptsReturn = true, MaxHeight = 110, TextWrapping = TextWrapping.Wrap };
+        options.Children.Add(customNames);
+        options.Children.Add(suffixes);
         var preview = Label("", 13, Accent, true);
         preview.TextWrapping = TextWrapping.Wrap;
         options.Children.Add(preview);
@@ -43,6 +48,7 @@ public sealed partial class MainWindow
         bool enabled() => toggle.IsChecked == true;
         void Validate()
         {
+            names(null);
             if (!enabled()) { schedule = null; changed(); return; }
             int n = Number(count);
             schedule = [];
@@ -52,9 +58,18 @@ public sealed partial class MainWindow
                 if (n is < 2 or > PlanBatch.Limit) throw new ArgumentException($"Choose 2 to {PlanBatch.Limit} plans.");
                 var baseName = title.Text.Trim();
                 if (baseName == "") baseName = "Plan";
-                if ($"{baseName} {n}".Length > 180) throw new ArgumentException("Shorten the title to leave room for numbering.");
+                var labels = customNames.IsChecked == true
+                    ? suffixes.Text.Replace("\r\n", "\n").Split(new[] { ',', '،', '\n', '\r' }, StringSplitOptions.TrimEntries)
+                    : null;
+                if (labels != null && (labels.Length != n || labels.Any(string.IsNullOrEmpty)))
+                    throw new ArgumentException($"Enter exactly {n} suffixes.");
+                string Name(int i) => labels == null ? $"{baseName} {i+1}" : baseName + labels[i];
+                if (Enumerable.Range(0, n).Any(i => Name(i).Length > 180))
+                    throw new ArgumentException("Shorten the title or suffixes.");
+                names(labels);
                 TimeSpan[] times;
-                if (mode.SelectedIndex == 0)
+                if (noTime.IsChecked == true) times = new TimeSpan[n];
+                else if (mode.SelectedIndex == 0)
                 {
                     if (Number(gap) <= 0) throw new ArgumentException("Enter a positive number of minutes.");
                     times = PlanBatch.Interval(first.Time, n, Number(gap));
@@ -70,18 +85,21 @@ public sealed partial class MainWindow
                 }
                 schedule = times;
                 preview.Foreground = Accent;
-                preview.Text = $"{baseName} 1  →  {baseName} {n}\n" +
-                    string.Join("   ·   ", times.Take(9).Select(t => t.ToString(@"hh\:mm"))) + (n > 9 ? $"   …   {times[^1]:hh\\:mm}" : "");
+                preview.Text = $"{Name(0)}  →  {Name(n-1)}" + (noTime.IsChecked == true ? "" : "\n" +
+                    string.Join("   ·   ", times.Take(9).Select(t => t.ToString(@"hh\:mm"))) + (n > 9 ? $"   …   {times[^1]:hh\\:mm}" : ""));
             }
             catch (ArgumentException ex) { preview.Text = ex.Message; }
             changed();
         }
         void Layout()
         {
-            bool manual = mode.SelectedIndex == 1;
+            bool timed = noTime.IsChecked != true;
+            mode.Visibility = Show(timed);
+            suffixes.Visibility = Show(customNames.IsChecked == true);
+            bool manual = timed && mode.SelectedIndex == 1;
             options.Visibility = Show(enabled());
             tip.Visibility = scroll.Visibility = Show(manual);
-            gap.Visibility = Show(!manual);
+            gap.Visibility = Show(timed && !manual);
             first.Header = enabled() ? "First time" : "Time";
             int n = Number(count);
             if (manual && n is >= 2 and <= PlanBatch.Limit)
@@ -108,6 +126,11 @@ public sealed partial class MainWindow
             for (int i = 0; i < custom.Count; i++) inputs.Children[i].Visibility = Show(i < n - 1);
             Validate();
         }
+        noTime.Checked += (_, _) => Layout();
+        noTime.Unchecked += (_, _) => Layout();
+        customNames.Checked += (_, _) => Layout();
+        customNames.Unchecked += (_, _) => Layout();
+        suffixes.TextChanged += (_, _) => Validate();
         toggle.Checked += (_, _) => Layout();
         toggle.Unchecked += (_, _) => Layout();
         mode.SelectionChanged += (_, _) => Layout();

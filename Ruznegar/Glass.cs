@@ -6,7 +6,7 @@ namespace Ruznegar;
 public sealed partial class MainWindow
 {
     (bool Light, int Accent, string Wallpaper, string Preset)? appearance;
-    Brush CellFill = null!, CellRim = null!, SelectedFill = null!, FridayFill = null!;
+    Brush CellFill = null!, CellRim = null!, SelectedFill = null!, HolidayFill = null!;
 
     static Color Alpha(Color color, byte opacity) => Color.FromArgb(opacity, color.R, color.G, color.B);
 
@@ -58,8 +58,8 @@ public sealed partial class MainWindow
         Divider.Background = Line;
         CellFill = Glass(White(20, 98), White(7, 48), White(11, 72));
         CellRim = Glass(White(38, 172), White(10, 52), White(18, 110));
-        var warm = Ink(0xFFD4A0).Color;
-        FridayFill = Glass(Alpha(warm, Light ? (byte)94 : (byte)22), White(5, 65), White(12, 95));
+        var warm = HolidayInk.Color;
+        HolidayFill = Glass(Alpha(warm, Light ? (byte)94 : (byte)22), White(5, 65), White(12, 95));
         SelectedFill = Glass(Hue(76, 52), Hue(33, 17), Hue(58, 32));
         EmptyOrb.Background = SelectedFill;
         EmptyOrb.BorderBrush = Customize.BorderBrush = rim;
@@ -67,6 +67,9 @@ public sealed partial class MainWindow
         EmptyLabel.Foreground = Muted;
         AddPlan.Background = Glass(Light ? Hue(255, 228) : White(228, 255), Accent.Color, Hue(210, 242));
         AddPlan.Foreground = Contrast;
-        AddPlan.BorderBrush = rim;
+        AddPlan.BorderBrush = DeletePlans.BorderBrush = CopyPlans.BorderBrush = PastePlans.BorderBrush = rim;
+        DeletePlans.Background = CopyPlans.Background = PastePlans.Background = control;
+        DeletePlans.Foreground = Muted;
+        CopyPlans.Foreground = PastePlans.Foreground = Accent;
     }
 }

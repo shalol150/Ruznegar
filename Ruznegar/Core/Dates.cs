@@ -8,8 +8,7 @@ public enum CalendarMode { Dual, Iranian, Global }
 public static class Dates
 {
     static readonly PersianCalendar Persian = new();
-    static readonly string[] Months = ["Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar",
-        "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand"];
+    static readonly string[] Months = MonthReport.IranianMonths;
     public static readonly string[] Weekdays = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
     public static int JDay(this DateTime d) => Persian.GetDayOfMonth(d);
     public static string JMonth(this DateTime d) => Months[Persian.GetMonth(d) - 1];

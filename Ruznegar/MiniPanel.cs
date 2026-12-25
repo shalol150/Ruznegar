@@ -196,14 +196,16 @@ public sealed partial class MainWindow
         Place(header, grip);
         var heading = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
         heading.Children.Add(Label("Today", 20, TextColor, true));
-        string persian = $"{day.JDay()} {day.JMonth()}";
+        string persian = PersianText($"{day.JDay()} {day.JMonth()}");
         string date = vm.Options.Mode switch
         {
             CalendarMode.Global => day.Global("dddd, MMM d"),
-            CalendarMode.Iranian => day.Jalali(),
+            CalendarMode.Iranian => PersianText(day.Jalali()),
             _ => persian + "  ·  " + day.Global("ddd, MMM d")
         };
-        heading.Children.Add(Label(date, 12, Muted));
+        var subtitle = Label(date, 12, Muted);
+        if (!vm.Global) subtitle.FontFamily = PersianFont;
+        heading.Children.Add(subtitle);
         Place(header, heading, 1);
         bool pinned = miniState.Pinned;
         var pin = ActionButton(Symbol(pinned ? "\uE77A" : "\uE718", 15, pinned ? Contrast : TextColor),

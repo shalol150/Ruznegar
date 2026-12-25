@@ -121,8 +121,17 @@
        <StackPanel x:Name="PlanList" Spacing="9" Padding="0,0,4,5"/>
       </ScrollViewer>
      </Grid>
-     <Grid Grid.Row="2" Padding="20">
-      <Button x:Name="AddPlan" HorizontalAlignment="Stretch" Height="46" CornerRadius="23" Click="NewPlan">
+     <Grid Grid.Row="2" Padding="12,16" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="5">
+      <Button Grid.Column="3" x:Name="DeletePlans" Click="DeleteDay" ToolTipService.ToolTip="Select plans to delete from this day" AutomationProperties.Name="Delete plans" Height="42" Width="42" CornerRadius="21">
+       <FontIcon Glyph="&#xE74D;" FontSize="16"/>
+      </Button>
+      <Button Grid.Column="1" x:Name="CopyPlans" Click="CopyDay" ToolTipService.ToolTip="Select and copy plans" AutomationProperties.Name="Copy plans" Height="42" Width="42" CornerRadius="21">
+       <FontIcon Glyph="&#xE8C8;" FontSize="16"/>
+      </Button>
+      <Button Grid.Column="2" x:Name="PastePlans" Click="PasteDay" AutomationProperties.Name="Paste plans" Height="42" Width="42" CornerRadius="21">
+       <FontIcon Glyph="&#xE77F;" FontSize="16"/>
+      </Button>
+      <Button x:Name="AddPlan" Padding="6,0" HorizontalAlignment="Stretch" Height="46" CornerRadius="23" Click="NewPlan">
        <StackPanel Orientation="Horizontal" Spacing="8">
         <FontIcon Glyph="&#xE710;" FontSize="15"/>
         <TextBlock Text="Add plan" FontWeight="SemiBold"/>

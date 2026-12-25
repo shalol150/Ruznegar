@@ -92,6 +92,76 @@ class PlannerTest {
         }
     }
 
+    @Test fun orderAndBulkDelete() {
+        val store=ui.activity.store
+        check(store.account=="guest" && store.plans().isEmpty())
+        val day=solarStart(1405,10)
+        val weekly=Plan(title="Weekly",start=day.atStartOfDay(),untimed=true,weekly=true)
+        val other=Plan(title="Other",start=day.atStartOfDay(),untimed=true)
+        val tomorrow=Plan(title="Tomorrow",start=day.plusDays(1).atStartOfDay())
+        try {
+            ui.runOnIdle {
+                ui.activity.active=day
+                ui.activity.save(listOf(weekly,other,tomorrow))
+            }
+            ui.onNodeWithContentDescription("Move down · Weekly").performScrollTo().performClick()
+            ui.waitForIdle()
+            assertEquals(listOf(other.id,weekly.id),store.order(day))
+            ui.activityRule.scenario.recreate()
+            ui.waitForIdle()
+            assertEquals(other,ui.activity.plans.at(day,ui.activity.dayOrders.getValue(day.toString())).first())
+            ui.onNodeWithContentDescription("Delete tasks").performScrollTo().performClick()
+            ui.onNodeWithText("Delete (0)").assertIsNotEnabled()
+            ui.onNodeWithText("Select all").performClick()
+            ui.onNodeWithText("Delete (2)").performClick()
+            ui.onNodeWithText("Cancel").performClick()
+            ui.waitForIdle()
+            assertEquals(2,store.plans().at(day).size)
+            ui.onNodeWithContentDescription("Delete tasks").performClick()
+            ui.onNode(hasText("Weekly") and hasAnyAncestor(isDialog())).performClick()
+            ui.onNodeWithText("Delete (1)").performClick()
+            ui.onNode(hasText("Delete") and hasAnyAncestor(isDialog())).performClick()
+            ui.waitForIdle()
+            assertEquals(listOf(other),store.plans().at(day))
+            assertEquals(weekly.id,store.plans().at(day.plusWeeks(1)).single().id)
+            ui.onNodeWithContentDescription("Delete tasks").performClick()
+            ui.onNodeWithText("Select all").performClick()
+            ui.onNodeWithText("Delete (1)").performClick()
+            ui.onNode(hasText("Delete") and hasAnyAncestor(isDialog())).performClick()
+            ui.waitForIdle()
+            assertTrue(store.plans().at(day).isEmpty())
+            assertEquals(listOf(tomorrow),store.plans().at(day.plusDays(1)))
+        } finally { store.save(store.plans(),true) }
+    }
+    @Test fun customUntimedAndPaste(){
+        val store=ui.activity.store
+        check(store.account=="guest" && store.plans().isEmpty())
+        val day=solarStart(1405,3).plusDays(13)
+        ui.runOnIdle { ui.activity.active=day }
+        try {
+            ui.onNodeWithText("غدیر",substring=true).assertExists()
+            ui.onNodeWithContentDescription("Add task").performClick()
+            ui.onAllNodes(hasSetTextAction()).onFirst().performTextInput("Edit_")
+            ui.onNodeWithText("No time").performScrollTo().performClick()
+            ui.onNodeWithText("Create a batch").performScrollTo().performClick()
+            ui.onNodeWithText("Custom suffixes").performScrollTo().performClick()
+            ui.onNodeWithText("Suffixes • commas or new lines").performScrollTo().performTextInput("A,B,C,D,E,F")
+            ui.onNodeWithText("Add 6 tasks").assertIsEnabled().performClick()
+            ui.waitForIdle()
+            assertTrue(store.plans().all {it.untimed && it.time.isEmpty() && it.alerts==0})
+            ui.onNodeWithText("Copy tasks").performScrollTo().performClick()
+            ui.onNode(hasText("Edit_A") and hasAnyAncestor(isDialog())).performClick()
+            ui.onNodeWithText("Copy (5)").performClick()
+            ui.runOnIdle { ui.activity.active=day.plusDays(1) }
+            ui.onNodeWithText("Paste (5)").performScrollTo().performClick()
+            ui.onNode(hasText("Paste (5)") and hasAnyAncestor(isDialog())).performClick()
+            ui.waitForIdle()
+            val copies=store.plans().at(day.plusDays(1))
+            assertEquals(5,copies.size)
+            assertTrue(copies.none {it.title=="Edit_A"})
+            assertEquals(11,store.plans().map{it.id}.distinct().size)
+        } finally { store.save(store.plans(),true) }
+    }
     @Test fun consecutiveDays(){
         val day=LocalDate.of(2025,3,20)
         val store=ui.activity.store

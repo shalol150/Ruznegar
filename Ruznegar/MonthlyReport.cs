@@ -72,6 +72,7 @@ public sealed partial class MainWindow
             bool ir = calendar.SelectedIndex == 0;
             var first = MonthReport.FirstDay(y, month.SelectedIndex + 1, ir);
             report = new MonthReport(vm.Plans, first, ir);
+            period.FontFamily = month.FontFamily = ir ? PersianFont : DefaultFont;
             period.Text = report.Name;
             progress.Value = report.Percent;
             percent.Text = report.Percent + "%";

@@ -27,33 +27,62 @@ public static class PlanBatch
         return Enumerable.Range(0, count).Select(i => first + TimeSpan.FromMinutes(i * minutes)).ToArray();
     }
 
-    public static Plan[] Create(Plan template, IReadOnlyList<TimeSpan>? times, int days = 1)
+    public static Plan[] Create(Plan template, IReadOnlyList<TimeSpan>? times, int days = 1, IReadOnlyList<string>? suffixes = null)
     {
         string title = template.Title.Trim();
         if (days is < 1 or > MaxDays || (days > 1 && template.Weekly) ||
             days * (times?.Count ?? 1) > MaxPlans)
             throw new ArgumentException("Check the day range and total number of plans.");
         bool numbered = times != null;
+        if (suffixes != null && (suffixes.Count != times?.Count ||
+            suffixes.Any(s => string.IsNullOrWhiteSpace(s) || title.Length + s.Trim().Length > 180)))
+            throw new ArgumentException("Enter a suffix for every plan.");
         if (title.Length is 0 or > 180 || (times != null &&
-            (times.Count is < 2 or > Limit || $"{title} {times.Count}".Length > 180)))
+            (times.Count is < 2 or > Limit || suffixes == null && $"{title} {times.Count}".Length > 180)))
             throw new ArgumentException("Check the batch size and title.");
         times ??= [template.Start.TimeOfDay];
-        if (times.Any(t => t < TimeSpan.Zero || t.TotalDays >= 1) || times.Distinct().Count() != times.Count)
+        if (times.Any(t => t < TimeSpan.Zero || t.TotalDays >= 1) || !template.Untimed && times.Distinct().Count() != times.Count)
             throw new ArgumentException("Use a different time for each plan on the same day.");
         return Enumerable.Range(0, days).SelectMany(day => times.Select((t, i) => new Plan
         {
-            Title = numbered ? $"{title} {i + 1}" : title, Start = template.Start.Date.AddDays(day) + t, Tag = template.Tag,
+            BatchBase = suffixes != null ? title : "", Untimed = template.Untimed,
+            Title = suffixes != null ? title + suffixes[i].Trim() : numbered ? $"{title} {i + 1}" : title, Start = template.Start.Date.AddDays(day) + (template.Untimed ? TimeSpan.Zero : t), Tag = template.Tag,
             Project = template.Project, Application = template.Application, Weekly = template.Weekly,
-            Deadline = template.Deadline, Remind = template.Remind, Channels = template.Channels
+            Deadline = template.Deadline, Remind = !template.Untimed && template.Remind,
+            Channels = template.Untimed ? ReminderChannels.None : template.Channels
         })).ToArray();
     }
 }
 
 public sealed partial class PlannerViewModel
 {
-    public void AddBatch(Plan template, IReadOnlyList<TimeSpan>? times, int days = 1)
+    public void Paste(IEnumerable<Plan> items, IEnumerable<DateTime> targets)
     {
-        var items = PlanBatch.Create(template, times, days);
+        var source = items.ToArray();
+        var days = targets.Select(d => d.Date).Distinct().ToArray();
+        if ((long)days.Length * source.Length is < 1 or > PlanBatch.MaxPlans)
+            throw new ArgumentException("Paste between 1 and 1,000 plans.");
+        foreach (var day in days)
+        foreach (var original in source)
+        {
+            var copy = original.Copy();
+            copy.Id = 0;
+#if GOOGLE_EDITION
+            copy.CloudId = Guid.NewGuid();
+#endif
+            copy.Start = day + original.Start.TimeOfDay;
+            copy.Completed = [];
+            copy.Skipped = [];
+            copy.Weekly = false;
+            copy.LastReminder = null;
+            db.Plans.Add(copy);
+        }
+        Save();
+    }
+
+    public void AddBatch(Plan template, IReadOnlyList<TimeSpan>? times, int days = 1, IReadOnlyList<string>? suffixes = null)
+    {
+        var items = PlanBatch.Create(template, times, days, suffixes);
         db.Plans.AddRange(items);
         Save();
     }
@@ -102,7 +131,7 @@ public sealed partial class MonthReport
         int year = YearOf(First, iranian), month = MonthOf(First, iranian);
         Name = iranian ? $"{IranianMonths[month - 1]} {year}" : First.Global("MMMM yyyy");
         FileName = FormattableString.Invariant($"Ruznegar-{(iranian ? "Jalali" : "Gregorian")}-{year:0000}-{month:00}");
-        var source = plans.Select(p => (Plan: p, Group: GroupName(p.Title))).ToArray();
+        var source = plans.Select(p => (Plan: p, Group: string.IsNullOrEmpty(p.BatchBase) ? GroupName(p.Title) : p.BatchBase)).ToArray();
         Entries = First.Range((End - First).Days).SelectMany(day => source.Where(t => t.Plan.On(day))
             .OrderBy(t => t.Plan.Start.TimeOfDay).ThenBy(t => t.Plan.Title)
             .Select(t => new WorkEntry(day, t.Plan.Time, t.Plan.Title, t.Group, t.Plan.Project, t.Plan.Done(day)))).ToArray();

@@ -7,6 +7,17 @@ namespace Ruznegar;
 public sealed partial class MainWindow
 {
     (Plan Plan, DateTime Day)? dragging;
+    static readonly Microsoft.UI.Xaml.Media.FontFamily PersianFont = new("ms-appx:///Assets/Vazirmatn-Bold.ttf#Vazirmatn");
+    static readonly Microsoft.UI.Xaml.Media.FontFamily DefaultFont = new("Segoe UI Variable");
+    Microsoft.UI.Xaml.Media.SolidColorBrush HolidayInk => vm.Options.HolidayColor switch
+    {
+        1 => Tone(0xFFCB70, 0x985000),
+        2 => Tone(0x58DCCD, 0x006A60),
+        3 => Tone(0xBFA7FF, 0x6741AB),
+        4 => Tone(0x86C5FF, 0x165BA6),
+        _ => Tone(0xFF939D, 0xAD2943)
+    };
+    static string PersianText(string value) => "\u2067" + value + "\u2069";
     Period lastView;
     int rows;
     void DrawCalendar()
@@ -33,6 +44,9 @@ public sealed partial class MainWindow
             var start = first.JMonth() == last.JMonth() ? $"{first.JDay()}" : $"{first.JDay()} {first.JMonth()}";
             jalali = $"{start} – {last.Jalali()}";
         }
+        jalali = PersianText(jalali);
+        Heading.FontFamily = vm.Global ? DefaultFont : PersianFont;
+        Subheading.FontFamily = vm.Global ? PersianFont : DefaultFont;
         Heading.Text = vm.Global ? gregorian : jalali;
         Subheading.Text = vm.Global ? jalali : gregorian;
         ToolTipService.SetToolTip(Heading, Heading.Text);
@@ -53,15 +67,16 @@ public sealed partial class MainWindow
         for (int i = 0; i < (daily ? 1 : 7); i++)
         {
             var d = days[i];
-            var color = d.DayOfWeek == DayOfWeek.Friday ? Gold : Muted;
+            var color = d.DayOfWeek == DayOfWeek.Friday ? HolidayInk : Muted;
             var head = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Spacing = 1 };
             string name = d.Global("ddd");
             string secondary = Dates.Weekdays[((int)d.DayOfWeek + 1) % 7];
             if (!month)
             {
                 name += "  " + (vm.Global ? d.Day : d.JDay());
-                secondary = vm.Global ? $"{d.JDay()} {d.JMonth()}" : d.Global("MMM d");
-                if (d == vm.Selected) color = Accent;
+                secondary = vm.Global ? PersianText($"{d.JDay()} {d.JMonth()}") : d.Global("MMM d");
+                if (d.Holiday(vm.Options).Length > 0) color = HolidayInk;
+                else if (d == vm.Selected) color = Accent;
             }
             var dayName = Label(name, 14, color, true);
             dayName.HorizontalAlignment = HorizontalAlignment.Center;
@@ -69,6 +84,7 @@ public sealed partial class MainWindow
             if (!month || !shortWindow && vm.Options.Mode == CalendarMode.Dual)
             {
                 var translation = Label(secondary, 12, color);
+                if (month || vm.Global) translation.FontFamily = PersianFont;
                 translation.Opacity = .82;
                 translation.HorizontalAlignment = HorizontalAlignment.Center;
                 head.Children.Add(translation);
@@ -76,7 +92,7 @@ public sealed partial class MainWindow
             if (month) Place(DaysHeader, head, i);
             else
             {
-                var select = ActionButton(head, d.Global(), () => vm.Selected = d);
+                var select = ActionButton(head, (d.Global() + "\n" + d.Holiday(vm.Options)).TrimEnd(), () => vm.Selected = d);
                 select.HorizontalAlignment = HorizontalAlignment.Stretch;
                 select.Padding = new(2);
                 if (d == vm.Selected) select.Background = Tint(Accent);
@@ -111,7 +127,8 @@ public sealed partial class MainWindow
     {
         var active = vm.Selected == d;
         var current = d == today;
-        var weekend = d.DayOfWeek == DayOfWeek.Friday;
+        var holiday = d.Holiday(vm.Options);
+        var isHoliday = holiday.Length > 0;
         var image = vm.Photo(d);
         var plans = vm.For(d);
         bool outside = d < vm.First || d >= vm.End;
@@ -121,12 +138,13 @@ public sealed partial class MainWindow
         var top = new Grid();
         Columns(top, 0, -1, 0);
         var number = Label((vm.Global ? d.Day : d.JDay()).ToString(), compact ? 15 : 17,
-            current ? Contrast : weekend ? Gold : active ? Accent : TextColor, true);
+            isHoliday ? HolidayInk : current ? Contrast : active ? Accent : TextColor, true);
         number.HorizontalAlignment = HorizontalAlignment.Center;
         int size = small ? 24 : 28;
         Place(top, new Border { Child = number, CornerRadius = new(16), MinWidth = size, Height = size,
-            Background = current ? Accent : null });
-        if (image != null)
+            Background = isHoliday ? Tint(HolidayInk, 42) : current ? Accent : null,
+            BorderBrush = current && isHoliday ? Accent : null, BorderThickness = new(current && isHoliday ? 1 : 0) });
+        if (image != null && image.Image.Length + image.Icon.Length + image.Caption.Length > 0)
         {
             var marker = image.Icon.Length > 0 ? (FrameworkElement)Label(image.Icon, 13) : Symbol("\uEB9F", 13, Accent);
             marker.HorizontalAlignment = HorizontalAlignment.Left;
@@ -151,13 +169,14 @@ public sealed partial class MainWindow
                 Padding = new(5, small ? 1 : 2, 5, small ? 1 : 2), Child = strip });
         }
         Place(grid, events, 0, 2);
-        var hint = d.Jalali() + "  ·  " + d.Global("ddd, MMM d") +
+        var hint = PersianText(d.Jalali()) + "  ·  " + d.Global("ddd, MMM d") +
+            (isHoliday ? "\n" + holiday : "") +
             string.Concat(plans.Select(p => $"\n{p.Time}   {p.Title}"));
         var button = ActionButton(grid, hint, () => vm.Selected = d);
         button.HorizontalAlignment = button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         button.VerticalAlignment = button.VerticalContentAlignment = VerticalAlignment.Stretch;
         button.MinHeight = 0;
-        button.Background = active ? SelectedFill : weekend ? FridayFill : CellFill;
+        button.Background = active ? SelectedFill : isHoliday ? HolidayFill : CellFill;
         button.CornerRadius = new(compact ? 12 : 17);
         button.BorderBrush = active ? Accent : CellRim;
         button.BorderThickness = new(active ? 2 : 1);
@@ -170,29 +189,29 @@ public sealed partial class MainWindow
 
     void DrawTimeline(DateTime[] days)
     {
-        for (int hour = 0; hour < 24; hour++)
+        for (int hour = -1; hour < 24; hour++)
         {
             HoursGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto, MinHeight = 62 });
-            var time = Label($"{hour:00}:00", 12, Muted);
+            var time = Label(hour < 0 ? "Anytime" : $"{hour:00}:00", 12, Muted);
             time.VerticalAlignment = VerticalAlignment.Top;
-            Place(HoursGrid, time, 0, hour);
+            Place(HoursGrid, time, 0, hour + 1);
             for (int i = 0; i < days.Length; i++)
             {
                 var d = days[i];
                 int slot = hour;
                 var stack = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
                 var plus = Symbol("\uE710", 14, Accent);
-                var add = ActionButton(plus, $"Add at {slot:00}:00", () =>
+                var add = ActionButton(plus, slot < 0 ? "Add without a time" : $"Add at {slot:00}:00", () =>
                 {
                     vm.Selected = d;
-                    EditPlan(null, d.AddHours(slot));
+                    EditPlan(null, d.AddHours(Math.Max(slot, 0)), slot < 0);
                 });
                 add.HorizontalAlignment = HorizontalAlignment.Stretch;
                 add.Padding = new(0);
                 add.MinHeight = 22;
                 var box = new Grid { Background = d == vm.Selected ? SelectedFill : CellFill,
                     CornerRadius = new(12), Padding = new(2) };
-                foreach (var plan in vm.For(d).Where(p => p.Start.Hour == slot))
+                foreach (var plan in vm.For(d).Where(p => (p.Untimed ? -1 : p.Start.Hour) == slot))
                 {
                     var color = TagColor(plan.Tag);
                     var label = Label(plan.Time + (plan.Done(d) ? "  ✓" : "") + "  " + plan.Title, 12, color, true);
@@ -222,7 +241,7 @@ public sealed partial class MainWindow
                     stack.Children.Add(add);
                     Place(box, stack);
                 }
-                Place(HoursGrid, box, i + 1, hour);
+                Place(HoursGrid, box, i + 1, hour + 1);
                 DropTarget(box, d, slot);
             }
         }
@@ -241,6 +260,29 @@ public sealed partial class MainWindow
         button.DropCompleted += (_, _) => dragging = null;
     }
 
+    void OrderTarget(Grid card, Plan target, DateTime day)
+    {
+        card.AllowDrop = true;
+        var rim = card.BorderBrush;
+        card.DragOver += (_, e) =>
+        {
+            if (dragging is not { } source || source.Day != day || source.Plan == target) return;
+            e.AcceptedOperation = DataPackageOperation.Move;
+            e.DragUIOverride.Caption = "Reorder on this day";
+            card.BorderBrush = Accent;
+            e.Handled = true;
+        };
+        card.DragLeave += (_, _) => card.BorderBrush = rim;
+        card.Drop += (_, e) =>
+        {
+            card.BorderBrush = rim;
+            if (dragging is not { } source || source.Day != day) return;
+            e.Handled = true;
+            dragging = null;
+            vm.Reorder(day, source.Plan, target);
+        };
+    }
+
     void DropTarget(FrameworkElement surface, DateTime day, int? hour)
     {
         surface.AllowDrop = true;
@@ -256,10 +298,10 @@ public sealed partial class MainWindow
             if (dragging is not { } source) return;
             e.Handled = true;
             dragging = null;
-            var target = day.AddHours(hour ?? source.Plan.Start.Hour).AddMinutes(source.Plan.Start.Minute);
+            var target = hour == -1 ? day : day.AddHours(hour ?? source.Plan.Start.Hour).AddMinutes(source.Plan.Start.Minute);
             if (source.Plan.Weekly && !await Confirm("Move weekly routine?",
                 "This changes every occurrence, including past dates.", "Move series")) return;
-            vm.Move(source.Plan, source.Day, target);
+            vm.Move(source.Plan, source.Day, target, hour == null ? null : hour == -1);
         };
     }
 }

@@ -17,11 +17,15 @@ data class RowData(val id:String,val stamp:Long,val source:String,val body:Strin
     fun plan():Plan? {
         if(!id.startsWith("task/") || body==null) return null
         val o=JSONObject(body)
-        val dates=o.optJSONArray("Completed") ?: JSONArray()
+        fun dates(field:String):Set<LocalDate> {
+            val dates=o.optJSONArray(field) ?: return emptySet()
+            return (0 until dates.length()).map { LocalDate.parse(dates.getString(it).take(10)) }.toSet()
+        }
         return Plan(id.substringAfter("/"),o.getString("Title"),LocalDateTime.parse(o.getString("Start"),java.time.format.DateTimeFormatter.ISO_DATE_TIME),
             o.optString("Project"),o.optString("Tag","Work"),o.optBoolean("Weekly"),o.optBoolean("Deadline"),
-            if(o.optBoolean("Remind")) o.optInt("Channels",3) else 0,
-            (0 until dates.length()).map { LocalDate.parse(dates.getString(it).take(10)) }.toSet())
+            if(!o.optBoolean("Untimed") && o.optBoolean("Remind")) o.optInt("Channels",3) else 0,
+            dates("Completed"),
+            o.optBoolean("Untimed"),o.optString("BatchBase"),dates("Skipped"))
     }
     companion object {
         fun read(o:JSONObject)=RowData(o.getString("Id"),o.getLong("Stamp"),o.getString("Source"),
@@ -33,11 +37,14 @@ fun Plan.body():String {
     val stamp=java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss",java.util.Locale.US)
     return JSONObject().put("CloudId",uuid.toString()).put("Id",0).put("Title",title)
         .put("Start",start.format(stamp)).put("Project",project).put("Tag",tag).put("Weekly",weekly)
-        .put("Deadline",deadline).put("Remind",alerts!=0).put("Channels",alerts)
+        .put("Untimed",untimed).put("BatchBase",batchBase)
+        .put("Deadline",deadline).put("Remind",!untimed && alerts!=0).put("Channels",if(untimed) 0 else alerts)
         .put("Application","").put("Example",false).put("LastReminder",JSONObject.NULL)
+        .put("Skipped",JSONArray(skipped.sorted().map {it.atStartOfDay().format(stamp)}))
         .put("Completed",JSONArray(done.sorted().map {it.atStartOfDay().format(stamp)})).toString()
 }
-data class ThemeChoice(val light:Boolean=false,val accent:Int=0,val preset:String="default",val mode:Int=0) {
+data class ThemeChoice(val light:Boolean=false,val accent:Int=0,val preset:String="default",val mode:Int=0,
+    val holidayColor:Int=0,val extraHolidays:String="") {
     val iranian:Boolean get()=mode!=2
 }
 class Store private constructor(ctx:Context):SQLiteOpenHelper(ctx,"calendar.db",null,1) {
@@ -53,7 +60,7 @@ class Store private constructor(ctx:Context):SQLiteOpenHelper(ctx,"calendar.db",
     override fun onUpgrade(db:SQLiteDatabase,old:Int,new:Int)=Unit
     fun rows(profile:String=account):List<RowData> {
         val result=mutableListOf<RowData>()
-        readableDatabase.rawQuery("SELECT item,stamp,source,body,photo FROM journal WHERE profile=?",arrayOf(profile)).use { c->
+        readableDatabase.rawQuery("SELECT item,stamp,source,body,photo FROM journal WHERE profile=? ORDER BY rowid",arrayOf(profile)).use { c->
             while(c.moveToNext()) result+=RowData(c.getString(0),c.getLong(1),c.getString(2),c.getString(3),c.getString(4))
         }
         return result
@@ -61,7 +68,8 @@ class Store private constructor(ctx:Context):SQLiteOpenHelper(ctx,"calendar.db",
     fun plans(profile:String=account)=rows(profile).mapNotNull{it.plan()}
     fun settings(profile:String=account):ThemeChoice {
         val o=JSONObject(rows(profile).firstOrNull{it.id=="settings"}?.body ?: "{}")
-        return ThemeChoice(o.optBoolean("Light"),o.optInt("Accent").coerceIn(0,3),o.optString("BackgroundPreset","default"),o.optInt("Mode"))
+        return ThemeChoice(o.optBoolean("Light"),o.optInt("Accent").coerceIn(0,3),o.optString("BackgroundPreset","default"),o.optInt("Mode"),
+            o.optInt("HolidayColor").coerceIn(0,4),o.optString("ExtraHolidays"))
     }
     private fun transaction(profile:String,action:(Map<String,RowData>)->List<RowData>) {
         val db=writableDatabase
@@ -78,10 +86,35 @@ class Store private constructor(ctx:Context):SQLiteOpenHelper(ctx,"calendar.db",
     fun save(items:List<Plan>,remove:Boolean=false) = transaction(account){current ->
         items.map { p-> val key="task/"+p.id; row(key,if(remove)null else p.body(),current[key]) }
     }
+    // The cover journal entry already belongs to a single day. Preserve its photo and caption.
+    fun order(day:LocalDate):List<String> {
+        readableDatabase.rawQuery("SELECT body FROM journal WHERE profile=? AND item=?",arrayOf(account,"cover/$day")).use { c ->
+            if(!c.moveToFirst() || c.isNull(0))return emptyList()
+            return JSONObject(c.getString(0)).optString("TaskOrder").split(',').filter {it.isNotEmpty()}
+        }
+    }
+    private fun orderRow(day:LocalDate,ids:List<String>,old:RowData?):RowData {
+        val body=JSONObject(old?.body ?: "{}").put("TaskOrder",ids.joinToString(","))
+        return row("cover/$day",body.toString(),old)
+    }
+    fun reorder(day:LocalDate,ids:List<String>)=transaction(account){current->
+        listOf(orderRow(day,ids,current["cover/$day"]))
+    }
+    fun deleteDay(day:LocalDate,ids:Set<String>)=transaction(account){current->
+        val removed=ids.mapNotNull { id->
+            val old=current["task/$id"] ?: return@mapNotNull null
+            val p=old.plan()?.takeIf {it.on(day)} ?: return@mapNotNull null
+            val body=if(p.weekly) p.copy(done=p.done-day,skipped=p.skipped+day).body() else null
+            row(old.id,body,old)
+        }
+        val order=order(day)
+        if(order.none {it in ids}) removed else removed+orderRow(day,order.filterNot {it in ids},current["cover/$day"])
+    }
     fun theme(value:ThemeChoice)=transaction(account){current->
         val old=current["settings"]
         val o=JSONObject(old?.body ?: "{}").put("Light",value.light).put("Accent",value.accent)
             .put("BackgroundPreset",value.preset).put("Mode",value.mode)
+            .put("HolidayColor",value.holidayColor).put("ExtraHolidays",value.extraHolidays)
         listOf(row("settings",o.toString(),old))
     }
     fun merge(profile:String,changes:List<RowData>)=transaction(profile){ changes }

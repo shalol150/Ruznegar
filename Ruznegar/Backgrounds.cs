@@ -62,6 +62,17 @@ public sealed partial class MainWindow
         row.Children.Add(theme);
         row.Children.Add(accent);
         panel.Children.Add(row);
+        var holidayColor = new ComboBox { Header = "Iran holiday color", Width = 198,
+            ItemsSource = new[] { "Rose", "Amber", "Teal", "Violet", "Blue" },
+            SelectedIndex = Math.Clamp(options.HolidayColor, 0, 4) };
+        var dateKey = vm.Selected.Global("yyyy-MM-dd");
+        var extras = options.ExtraHolidays.Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+        var extra = new CheckBox { Content = "Extra holiday on\n" + PersianText(vm.Selected.Jalali()),
+            IsChecked = extras.Contains(dateKey), VerticalAlignment = VerticalAlignment.Bottom };
+        var holidays = Row(12);
+        holidays.Children.Add(holidayColor);
+        holidays.Children.Add(extra);
+        panel.Children.Add(holidays);
         panel.Children.Add(Label("Background", 15, TextColor, true));
 
         var choices = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
@@ -158,6 +169,9 @@ public sealed partial class MainWindow
         try
         {
             var updated = options.Copy();
+            updated.HolidayColor = holidayColor.SelectedIndex;
+            if (extra.IsChecked == true) extras.Add(dateKey); else extras.Remove(dateKey);
+            updated.ExtraHolidays = string.Join(",", extras.Order());
             updated.Accent = accent.SelectedIndex;
             updated.Light = theme.SelectedIndex == 1;
             updated.Wallpaper = StorePhoto(photo);

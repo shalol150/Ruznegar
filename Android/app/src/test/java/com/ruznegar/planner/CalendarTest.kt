@@ -6,12 +6,29 @@ import java.time.*
 import org.json.JSONObject
 
 class CalendarTest {
+    @Test fun optionalTimeCopyNamesAndHolidays(){
+        val day=solarStart(1405,3).plusDays(13)
+        assertTrue(day.holiday().contains("غدیر") && day.holiday().contains("خمینی"))
+        assertEquals("عید قربان",solarStart(1406,2).plusDays(26).holiday())
+        assertEquals("تعطیلی اعلام‌شده", day.minusDays(1).holiday(day.minusDays(1).toString()))
+        val base=Plan(title="Edit_",start=day.atStartOfDay(),untimed=true,alerts=7)
+        val batch=base.batch(List(3){LocalTime.MIDNIGHT},listOf("A","B","ج"))
+        assertEquals(listOf("Edit_A","Edit_B","Edit_ج"),batch.map{it.title})
+        assertTrue(batch.all { it.time=="" && it.alerts==0 })
+        assertEquals("00:00",base.copy(untimed=false).time)
+        val original=batch.map { it.copy(weekly=true).toggle(day) }
+        val copies=original.pasteTo(setOf(day.plusDays(1),day.plusDays(2)))
+        assertEquals(9,(original+copies).map{it.id}.distinct().size)
+        assertTrue(copies.all { !it.weekly && it.done.isEmpty() })
+        assertEquals(Group("Edit_",0,6),Report(copies,day,true).groups.single())
+        assertEquals(copies.first(),RowData("task/"+copies.first().id,5,uid(),copies.first().body()).plan())
+    }
     @Test fun localDatesAndLabels(){
         val date=LocalDate.of(2025,3,21)
         val local=Plan(title="Edit 1",start=date.atTime(13,5))
         val json=JSONObject(local.body()).put("Start","2025-03-21T13:05:00.0000000+03:30")
         assertEquals(local,RowData("task/"+local.id,5,uid(),json.toString()).plan())
-        assertEquals("1 Farvardin 1404",date.label(true,Language.English))
+        assertEquals("1 فروردین 1404",date.label(true,Language.English))
         assertEquals("۱ فروردین ۱۴۰۴",date.label(true,Language.Persian))
         assertEquals("1404/01/01",date.formatted(true,Language.English))
         assertEquals("۱۴۰۴/۰۱/۰۱",date.formatted(true,Language.Persian))

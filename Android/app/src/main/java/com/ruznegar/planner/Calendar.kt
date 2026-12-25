@@ -13,6 +13,9 @@ fun LocalDate.label(ir:Boolean,lang:Language) = if (ir) {
     val d = parts()
     "${d.day.digits(lang)} ${lang.months[d.month-1]} ${d.year.digits(lang)}"
 } else format(DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH))
+// Isolate Jalali dates from surrounding left-to-right UI labels and times.
+fun LocalDate.displayDate(ir:Boolean,lang:Language) =
+    if(ir) "\u2067"+label(true,lang)+"\u2069" else label(false,lang)
 fun LocalDate.formatted(ir:Boolean,lang:Language) = if (ir) parts().run {
     "%04d/%02d/%02d".format(Locale.US,year,month,day).digits(lang)
 } else toString()
@@ -58,13 +61,28 @@ fun schedule(first:LocalTime, count:Int, gap:Int, custom:List<String>?):List<Loc
 }
 data class Plan(
     val id:String=uid(),val title:String,val start:LocalDateTime,val project:String="",val tag:String="Work",
-    val weekly:Boolean=false,val deadline:Boolean=false,val alerts:Int=0,val done:Set<LocalDate> = emptySet()
+    val weekly:Boolean=false,val deadline:Boolean=false,val alerts:Int=0,val done:Set<LocalDate> = emptySet(),
+    val untimed:Boolean=false,val batchBase:String="",val skipped:Set<LocalDate> = emptySet()
 ) {
-    fun on(d:LocalDate) = d==start.toLocalDate() || (weekly && d>start.toLocalDate() && d.dayOfWeek==start.dayOfWeek)
-    val time:String get() = start.format(clockFormat)
+    fun on(d:LocalDate) = d !in skipped && (d==start.toLocalDate() || (weekly && d>start.toLocalDate() && d.dayOfWeek==start.dayOfWeek))
+    val time:String get() = if(untimed) "" else start.format(clockFormat)
     fun toggle(d:LocalDate)=copy(done=if(d in done) done-d else done+d)
-    fun batch(times:List<LocalTime>) = times.mapIndexed { i,t ->
-        copy(id=uid(),title="$title ${i+1}",start=start.toLocalDate().atTime(t),done=emptySet())
+    val group get() = batchBase.ifBlank { groupName(title) }
+    fun batch(times:List<LocalTime>, suffixes:List<String>?=null):List<Plan> {
+        require(suffixes==null || (suffixes.size==times.size && suffixes.none { it.isBlank() }))
+        return times.mapIndexed { i,t ->
+            val label=if(suffixes==null) "$title ${i+1}" else title+suffixes[i].trim()
+            require(label.length<=180)
+            copy(id=uid(),title=label,batchBase=if(suffixes==null) "" else title,
+                start=start.toLocalDate().atTime(if(untimed) LocalTime.MIDNIGHT else t),
+                alerts=if(untimed) 0 else alerts,done=emptySet())
+        }
+    }
+}
+fun List<Plan>.pasteTo(days:Set<LocalDate>):List<Plan> {
+    require(days.isNotEmpty() && days.all { it.valid() } && size in 1..MAX_TASKS/days.size)
+    return days.sorted().flatMap { d ->
+        map { it.copy(id=uid(),start=d.atTime(it.start.toLocalTime()),done=emptySet(),weekly=false,skipped=emptySet()) }
     }
 }
 const val MAX_DAYS = 366
@@ -79,7 +97,11 @@ fun List<Plan>.consecutive(days:Int):List<Plan> {
         map { it.copy(id=uid(),start=it.start.plusDays(offset.toLong()),done=emptySet()) }
     }
 }
-fun List<Plan>.at(day:LocalDate) = filter {it.on(day)}.sortedBy {it.start.toLocalTime()}
+fun List<Plan>.at(day:LocalDate,order:List<String> = emptyList()):List<Plan> {
+    val ranks=order.withIndex().associate { it.value to it.index }
+    return filter {it.on(day)}.sortedWith(compareBy<Plan>{ranks[it.id] ?: Int.MAX_VALUE}
+        .thenByDescending{it.untimed}.thenBy{it.start.toLocalTime()})
+}
 private val suffix = Regex("""(?:[\s#._–—-]*\p{Nd}+|\s*[\(\[]\p{Nd}+[\)\]])$""")
 fun groupName(title:String):String {
     val clean=title.trim().replace(Regex("""\s+""")," ")
@@ -92,7 +114,7 @@ class Report(plans:List<Plan>,day:LocalDate,val iranian:Boolean,val lang:Languag
     val entries=day.monthDays(iranian).flatMap { d->plans.at(d).map {d to it} }
     val done=entries.count { (d,p)->d in p.done }
     val total=entries.size
-    val groups=entries.groupBy {groupName(it.second.title).lowercase(Locale.ROOT)}.values.map { g->
-        Group(groupName(g.first().second.title), g.count { (d,p)->d in p.done },g.size)
+    val groups=entries.groupBy {it.second.group.lowercase(Locale.ROOT)}.values.map { g->
+        Group(g.first().second.group, g.count { (d,p)->d in p.done },g.size)
     }.sortedWith(compareByDescending<Group>{it.done}.thenByDescending {it.total}.thenBy {it.name})
 }

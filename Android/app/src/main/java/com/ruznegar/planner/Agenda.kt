@@ -13,11 +13,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
 import java.time.*
 import kotlin.math.roundToInt
+
+val PersianFont=FontFamily(Font(R.font.vazirmatn_bold,FontWeight.Bold))
+val ThemeChoice.holidayPalette get() = if(light)
+    listOf(Color(0xFFAD2943),Color(0xFF985000),Color(0xFF006A60),Color(0xFF6741AB),Color(0xFF165BA6))
+    else listOf(Color(0xFFFF939D),Color(0xFFFFCB70),Color(0xFF58DCCD),Color(0xFFBFA7FF),Color(0xFF86C5FF))
 
 @Composable fun MonthLine(day:LocalDate,ir:Boolean,lang:Language,onChange:(LocalDate)->Unit){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
@@ -25,7 +30,7 @@ import kotlin.math.roundToInt
             val prev=day.first(ir).minusDays(1)
             if(prev.valid() && prev.first(ir).valid()) onChange(prev.first(ir))
         }
-        Text(day.monthName(ir,lang),color=ink,modifier=Modifier.weight(1f),fontSize=18.sp,textAlign=TextAlign.Center,fontWeight=FontWeight.Bold)
+        Text(day.monthName(ir,lang),fontFamily=if(ir) PersianFont else null,color=ink,modifier=Modifier.weight(1f),fontSize=18.sp,textAlign=TextAlign.Center,fontWeight=FontWeight.Bold)
         Glyph(if(lang.rtl)Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,lang.nextMonth){
             val next=day.next(ir)
             if(next.valid() && next.year<2222)onChange(next)
@@ -33,7 +38,9 @@ import kotlin.math.roundToInt
     }
 }
 
-@Composable fun DateGrid(day:LocalDate,ir:Boolean,plans:List<Plan>,full:Boolean,lang:Language,onChange:(LocalDate)->Unit){
+@Composable fun DateGrid(day:LocalDate,ir:Boolean,plans:List<Plan>,full:Boolean,lang:Language,theme:ThemeChoice=ThemeChoice(),
+    selection:Set<LocalDate>?=null,onChange:(LocalDate)->Unit){
+    val holidayInk=theme.holidayPalette[theme.holidayColor]
     val today=LocalDate.now()
     val list=if(full)day.monthDays(ir) else List(7){day.week().plusDays(it.toLong())}
     val blanks=list.first().weekIndex()
@@ -42,19 +49,25 @@ import kotlin.math.roundToInt
     Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
         Row(Modifier.fillMaxWidth()) {
             lang.days.forEachIndexed { i,s -> Text(s.take(if(lang.rtl)1 else 3),modifier=Modifier.weight(1f),textAlign=TextAlign.Center,
-                color=if(i==6)Color(0xFFDE866C) else subtle,fontSize=12.sp) }
+                color=if(i==6)holidayInk else subtle,fontSize=12.sp) }
         }
         repeat(n){ r->
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp)){
                 repeat(7){c->
                     val ix=r*7+c-blanks
                     val d=list.getOrNull(ix)
-                    val selected=d==day
-                    val color=if(selected)MaterialTheme.colorScheme.onPrimary else if(c==6)Color(0xFFDB8669) else ink
+                    val selected=d!=null && (selection?.contains(d) ?: (d==day))
+                    val holiday=d?.holiday(theme.extraHolidays).orEmpty()
+                    val color=if(selected)MaterialTheme.colorScheme.onPrimary else if(holiday.isNotEmpty())holidayInk else ink
                     val shape=RoundedCornerShape(15.dp)
                     Column(Modifier.weight(1f).height(if(full)48.dp else 52.dp).clip(shape)
-                        .background(if(selected)accent else Color.Transparent)
-                        .then(if(!selected && d==today)Modifier.border(1.dp,accent,shape) else Modifier)
+                        .background(if(selected)accent else if(holiday.isNotEmpty())holidayInk.copy(.15f) else Color.Transparent)
+                        .then(if(holiday.isNotEmpty())Modifier.semantics { stateDescription=holiday } else Modifier)
+                        .then(when {
+                            selected && holiday.isNotEmpty() -> Modifier.border(2.dp,holidayInk,shape)
+                            !selected && d==today -> Modifier.border(1.dp,accent,shape)
+                            else -> Modifier
+                        })
                         .clickable(enabled=d?.valid()==true){ d?.let(onChange) },horizontalAlignment=Alignment.CenterHorizontally,
                         verticalArrangement=Arrangement.Center) {
                         if(d!=null && d.valid()){
@@ -87,7 +100,8 @@ import kotlin.math.roundToInt
     val day=app.active
     val ir=app.style.iranian
     val full=app.page==1
-    val tasks=remember(day,app.plans){app.plans.at(day)}
+    val order=app.dayOrders[day.toString()].orEmpty()
+    val tasks=remember(day,app.plans,order){app.plans.at(day,order)}
     val completed=tasks.count {day in it.done}
     val listState=rememberLazyListState()
     LaunchedEffect(day,full){listState.scrollToItem(0)}
@@ -99,12 +113,14 @@ import kotlin.math.roundToInt
                 else Row(verticalAlignment=Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)){
                         Text(lang.days[day.weekIndex()] + if(day==app.today)lang.todayLabel else "",color=accent,fontSize=14.sp)
-                        Text(day.label(ir,lang),fontSize=24.sp,fontWeight=FontWeight.Bold,color=ink)
+                        Text(day.displayDate(ir,lang),fontFamily=if(ir) PersianFont else null,fontSize=24.sp,fontWeight=FontWeight.Bold,color=ink)
                         if(app.style.mode==0)Text(day.label(false,lang),color=subtle,fontSize=13.sp)
                     }
                     ProgressDial(completed,tasks.size,lang)
                 }
-                DateGrid(day,ir,app.plans,full,lang){app.active=it}
+                DateGrid(day,ir,app.plans,full,lang,app.style){app.active=it}
+                val holiday=day.holiday(app.style.extraHolidays)
+                if(holiday.isNotEmpty()) Text(holiday,fontFamily=PersianFont,fontSize=14.sp,color=app.style.holidayPalette[app.style.holidayColor])
                 if(!full) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                     TextButton(onClick={day.minusWeeks(1).takeIf{it.valid()}?.let{app.active=it}}){ Text(lang.previousWeek) }
                     Spacer(Modifier.weight(1f))
@@ -114,10 +130,11 @@ import kotlin.math.roundToInt
         }
         item {
             Row(Modifier.padding(top=4.dp,start=4.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically){
-                Headline(if(full)day.label(ir,lang) else lang.dayTasks,Modifier.weight(1f))
+                Headline(if(full)day.displayDate(ir,lang) else lang.dayTasks,Modifier.weight(1f))
                 if(tasks.isNotEmpty()) Text(lang.pick("$completed of ${tasks.size} done","${completed.digits(lang)} از ${tasks.size.digits(lang)} انجام شده"),color=accent,fontSize=13.sp)
             }
         }
+        if(tasks.isNotEmpty() || app.copied.isNotEmpty()) item { CopyActions(app,tasks) }
         if(tasks.isEmpty()) item {
             Glass(padding=21) {
                 Column(Modifier.fillMaxWidth().padding(vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -129,10 +146,10 @@ import kotlin.math.roundToInt
                 }
             }
         }
-        items(tasks,key={it.id}) { p->
+        itemsIndexed(tasks,key={_,task->task.id}) { index,p->
             val done=day in p.done
             Glass(padding=0) {
-                Row(Modifier.fillMaxWidth().clickable {app.editor=p}.padding(start=4.dp,end=15.dp,top=10.dp,bottom=10.dp),
+                Row(Modifier.fillMaxWidth().clickable {app.editor=p}.padding(start=4.dp,end=if(tasks.size>1)4.dp else 15.dp,top=6.dp,bottom=6.dp),
                     verticalAlignment=Alignment.CenterVertically){
                     IconButton(onClick={app.toggle(p)},modifier=Modifier.semantics {
                         contentDescription=(if(done)lang.reopen else lang.complete)+p.title
@@ -150,7 +167,19 @@ import kotlin.math.roundToInt
                             if(p.deadline)lang.deadline else null).joinToString(" · "),color=subtle,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
                     }
                     if(p.alerts!=0) Icon(Icons.Default.Notifications,lang.reminder,Modifier.padding(end=7.dp).size(16.dp),tint=subtle)
-                    Text(p.time.digits(lang),fontSize=15.sp,fontWeight=FontWeight.Medium,color=if(done)subtle else accent)
+                    if(!p.untimed)Text(p.time.digits(lang),fontSize=15.sp,fontWeight=FontWeight.Medium,color=if(done)subtle else accent)
+                    if(tasks.size>1) Column {
+                        for(delta in listOf(-1,1)) {
+                            val enabled=index+delta in tasks.indices
+                            val action=if(delta<0)lang.pick("Move up","انتقال به بالا") else lang.pick("Move down","انتقال به پایین")
+                            Box(Modifier.width(44.dp).height(34.dp).clip(CircleShape)
+                                .clickable(enabled=enabled,onClickLabel=action){app.moveTask(day,p,delta)},
+                                contentAlignment=Alignment.Center){
+                                Icon(if(delta<0) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                    "$action · ${p.title}",Modifier.size(21.dp),tint=if(enabled)subtle else subtle.copy(.22f))
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -168,7 +197,7 @@ import kotlin.math.roundToInt
             items(results,key={it.id}){p->
                 Glass(Modifier.clickable{app.active=p.start.toLocalDate();app.page=1}){
                     Text(p.title,color=ink,fontWeight=FontWeight.Bold)
-                    Text(p.start.toLocalDate().label(app.style.iranian,lang)+"  ·  "+p.time.digits(lang),color=subtle)
+                    Text(p.start.toLocalDate().displayDate(app.style.iranian,lang)+(if(p.untimed) "" else "  ·  "+p.time.digits(lang)),fontFamily=if(app.style.iranian) PersianFont else null,color=subtle)
                 }
             }
         }

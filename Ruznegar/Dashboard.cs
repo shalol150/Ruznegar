@@ -13,7 +13,7 @@ public sealed partial class MainWindow
     IEnumerable<Result> Results(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) yield break;
-        if (Dates.Parse(text) is DateTime day) yield return new(day, $"{day.Jalali()} · {day.Global()}");
+        if (Dates.Parse(text) is DateTime day) yield return new(day, $"{PersianText(day.Jalali())} · {day.Global()}");
         bool Matches(string value) => value.Contains(text.Trim(), StringComparison.OrdinalIgnoreCase);
         foreach (var p in vm.Plans.Where(p => Matches(p.Title) || Matches(p.Tag) || Matches(p.Project))
             .OrderBy(p => Math.Abs((p.Next(today) - today).Days)))

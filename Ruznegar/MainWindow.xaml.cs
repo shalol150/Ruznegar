@@ -319,10 +319,16 @@ public sealed partial class MainWindow : Window
         Customize.Foreground = DateTitle.Foreground = hasPhoto ? Ink(0xFFFFFF) : TextColor;
         DateSubtitle.Foreground = hasPhoto ? Ink(0xEBEBF2) : Muted;
         DateBadge.Text = (d == today ? "Today" : d.Global("dddd")) + (photo?.Icon.Length > 0 ? "  " + photo.Icon : "");
-        DateTitle.Text = vm.Global ? d.Global("d MMMM yyyy") : d.Jalali();
-        DateSubtitle.Text = vm.Global ? d.Global("dddd") + ", " + d.Jalali() : d.Global();
-        Caption.Text = photo?.Caption ?? "";
-        Caption.Visibility = Show(Caption.Text.Length > 0 && !shortWindow);
+        DateTitle.Text = vm.Global ? d.Global("d MMMM yyyy") : PersianText(d.Jalali());
+        DateSubtitle.Text = vm.Global ? d.Global("dddd") + ", " + PersianText(d.Jalali()) : d.Global();
+        DateTitle.FontFamily = vm.Global ? DefaultFont : PersianFont;
+        DateSubtitle.FontFamily = vm.Global ? PersianFont : DefaultFont;
+        var holiday = d.Holiday(vm.Options);
+        Caption.Text = string.Join("  ·  ", new[] { holiday, photo?.Caption }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        ToolTipService.SetToolTip(Caption, Caption.Text);
+        CopyPlans.IsEnabled = DeletePlans.IsEnabled = plans.Length > 0;
+        RefreshPaste();
+        Caption.Visibility = Show(Caption.Text.Length > 0 && (!shortWindow || holiday.Length > 0));
         int count = plans.Count(p => p.Done(d));
         Counts.Text = $"{count} of {plans.Length} done";
         Counts.Foreground = Accent;
@@ -331,13 +337,14 @@ public sealed partial class MainWindow : Window
         EmptyState.Visibility = Show(plans.Length == 0);
         PlanHeading.Visibility = Progress.Visibility = PlanScroll.Visibility = Show(plans.Length != 0);
         PlanList.Children.Clear();
-        foreach (var p in plans) PlanList.Children.Add(PlanCard(p, d));
+        for (int i = 0; i < plans.Length; i++) PlanList.Children.Add(PlanCard(plans, i, d));
     }
 
-    Grid PlanCard(Plan plan, DateTime d)
+    Grid PlanCard(Plan[] plans, int index, DateTime d)
     {
+        var plan = plans[index];
         var card = new Grid { Background = Tile, BorderBrush = CellRim, BorderThickness = new(1), CornerRadius = new(16), Padding = new(7, 6, 5, 6) };
-        Columns(card, 32, -1, 0);
+        Columns(card, 32, -1, 0, 0);
         bool done = plan.Done(d);
         var check = ActionButton(Symbol(done ? "\uE73E" : "\uEA3A", 20, done ? TagColor("Wellness") : Muted),
             done ? "Mark incomplete" : "Complete plan", () => vm.Toggle(plan, d));
@@ -350,7 +357,7 @@ public sealed partial class MainWindow : Window
         if (done) title.TextDecorations = Windows.UI.Text.TextDecorations.Strikethrough;
         details.Children.Add(title);
         var meta = Row(8);
-        meta.Children.Add(Label(plan.Time, 12, Muted, true));
+        if (!plan.Untimed) meta.Children.Add(Label(plan.Time, 12, Muted, true));
         meta.Children.Add(Label(plan.Tag, 12, TagColor(plan.Tag), true));
         if (plan.Weekly) meta.Children.Add(Symbol("\uE8EE", 12, Muted));
         if (plan.SelectedAlerts != ReminderChannels.None)
@@ -371,6 +378,23 @@ public sealed partial class MainWindow : Window
         if (plan.Application.Length > 0)
             Place(card, ActionButton(Symbol("\uE768", 15, Accent), "Launch " + plan.Application,
                 () => Launch(plan.Application)), 2);
+        if (plans.Length > 1)
+        {
+            var buttons = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            foreach (int delta in new[] { -1, 1 })
+            {
+                int to = index + delta;
+                var arrow = ActionButton(Symbol(delta < 0 ? "\uE70E" : "\uE70D", 11, Muted),
+                    delta < 0 ? "Move up" : "Move down", () => vm.Reorder(d, plan, plans[to]));
+                arrow.IsEnabled = to >= 0 && to < plans.Length;
+                arrow.Padding = new(6, 4, 6, 4);
+                arrow.MinHeight = 0;
+                arrow.Height = 25;
+                buttons.Children.Add(arrow);
+            }
+            Place(card, buttons, 3);
+            OrderTarget(card, plan, d);
+        }
         return card;
     }
 

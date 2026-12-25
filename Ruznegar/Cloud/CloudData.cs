@@ -41,7 +41,7 @@ public sealed partial class PlannerViewModel
                 case Cover c:
                     key = "cover/" + c.Date.Global("yyyy-MM-dd");
                     photo = Path.GetFileName(c.Image);
-                    value = new Cover { Date = c.Date, Caption = c.Caption, Icon = c.Icon };
+                    value = new Cover { Date = c.Date, Caption = c.Caption, Icon = c.Icon, TaskOrder = c.TaskOrder };
                     break;
                 case Preferences pref:
                     key = "settings";
@@ -90,8 +90,8 @@ public sealed partial class PlannerViewModel
                 {
                     var p = JsonSerializer.Deserialize<Plan>(row.Body)!;
                     if (string.IsNullOrWhiteSpace(p.Title) || p.Title.Length > 180 ||
-                        p.Start.Year is < 1000 or > 9998 || p.Completed == null ||
-                        p.Tag == null || p.Project == null) throw new InvalidDataException();
+                        p.Start.Year is < 1000 or > 9998 || p.Completed == null || p.Skipped == null ||
+                        p.Tag == null || p.Project == null || p.BatchBase == null) throw new InvalidDataException();
                     p.CloudId = id;
                     p.Example = false;
                     p.Id = current?.Id ?? 0;
@@ -108,7 +108,7 @@ public sealed partial class PlannerViewModel
             {
                 var opt = JsonSerializer.Deserialize<Preferences>(row.Body)!;
                 if (opt.Accent is < 0 or > 3 || !Enum.IsDefined(opt.Mode) || !Enum.IsDefined(opt.PopupCorner) ||
-                    opt.BackgroundPreset == null) throw new InvalidDataException();
+                    opt.BackgroundPreset == null || opt.ExtraHolidays == null) throw new InvalidDataException();
                 opt.Id = Options.Id;
                 opt.Wallpaper = photo;
                 opt.CloseToTray = Options.CloseToTray;
@@ -125,7 +125,7 @@ public sealed partial class PlannerViewModel
                 else
                 {
                     var c = JsonSerializer.Deserialize<Cover>(row.Body)!;
-                    if (c.Caption == null || c.Icon == null) throw new InvalidDataException();
+                    if (c.TaskOrder == null || c.Caption == null || c.Icon == null) throw new InvalidDataException();
                     c.Example = false;
                     c.Date = day;
                     c.Image = photo;

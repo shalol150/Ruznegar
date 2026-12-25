@@ -64,6 +64,19 @@ import java.time.*
                         .background(c,CircleShape))
                 }
             }
+            Text(lang.pick("Iran holiday color","رنگ تعطیلات ایران"),color=subtle,fontSize=13.sp)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                theme.holidayPalette.forEachIndexed{i,c->
+                    Box(Modifier.size(44.dp).clip(CircleShape).border(if(theme.holidayColor==i)2.dp else 0.dp,
+                        if(theme.holidayColor==i)ink else Color.Transparent,CircleShape)
+                        .clickable{app.theme(theme.copy(holidayColor=i))}.padding(5.dp).background(c,CircleShape))
+                }
+            }
+            val extras=theme.extraHolidays.split(',').filter { it.isNotBlank() }.toSet()
+            val key=app.active.toString()
+            Choice(lang.pick("Extra holiday on ","تعطیلی اعلام‌شده در ")+app.active.displayDate(theme.iranian,lang),key in extras){
+                app.theme(theme.copy(extraHolidays=(if(it)extras+key else extras-key).sorted().joinToString(",")))
+            }
             Text(lang.background,color=subtle,fontSize=13.sp)
             for(row in presets.entries.chunked(3)){
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){

@@ -39,6 +39,7 @@ public sealed partial class MainWindow
 
     void SwitchAccount(CloudAccount? next, UserCredential? credential, bool startup = false)
     {
+        copiedPlans = [];
         string folder = next?.DirectoryPath ?? App.Folder;
         Directory.CreateDirectory(folder);
         var replacement = new PlannerViewModel(Path.Combine(folder, next == null ? "guest.db" : "planner.db"));
